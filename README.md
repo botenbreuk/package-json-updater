@@ -76,6 +76,18 @@ badge to change it. Per-folder pins and the global default are managed under
 
 ---
 
+## Network use
+
+Version checks only talk to the npm registry, `registry.npmjs.org`: one
+request per package for its metadata, and none for results still in the cache.
+Requests reuse one connection, name the app in their User-Agent, and start at
+least 0.2 s apart. When the registry answers 429 Too Many Requests (or 503),
+the app waits as long as it asks and tries again. If it keeps refusing, the
+check stops: cached results are still shown, the remaining rows say they
+weren't checked, and the status bar says when to try again.
+
+---
+
 ## Data storage
 
 The app stores two files on disk. Both are created automatically on first run.
@@ -195,6 +207,7 @@ package-json-updater/
 │   └── git_controller.py               # Branch/behind, fetch/pull, .nvmrc       → `Git`
 ├── core/
 │   ├── npm_registry.py         # npm registry API calls
+│   ├── http_client.py          # Paced HTTP session with 429 / Retry-After back-off
 │   ├── npm_cache.py            # Disk-backed registry result cache
 │   ├── node_env.py             # Resolves PATH for node + package managers
 │   ├── package_json.py         # Read / write package.json
@@ -208,6 +221,8 @@ package-json-updater/
 │   └── fetch_worker.py         # QThread worker for npm registry fetches
 ├── tests/                      # unittest suite (pure logic + controllers)
 │   ├── test_package_manager.py            # detection + command builders
+│   ├── test_http_client.py                # request pacing + 429 back-off
+│   ├── test_fetch_worker.py               # rate-limited fetch runs
 │   ├── test_settings_package_manager.py   # settings persistence
 │   ├── test_exec_wiring.py                # install/version wiring
 │   ├── test_pm_controller.py              # picker + overrides

@@ -62,6 +62,7 @@ class ProjectController(QObject):
         self._is_fetching = False
         self._fetch_completed = 0
         self._fetch_total = 0
+        self._stop_reason = ""   # why the last fetch stopped early (rate limited), or ""
         self._status = ""
         self._count_summary = ""
         self._selected_count = 0
@@ -256,6 +257,7 @@ class ProjectController(QObject):
 
         self._fetch_completed = 0
         self._fetch_total = len(self._deps)
+        self._stop_reason = ""
         self.progressChanged.emit()
         self._set_fetching(True)
         self._set_status(f"Fetching updates for {len(self._deps)} packages…")
@@ -276,6 +278,8 @@ class ProjectController(QObject):
         self._worker.package_ready.connect(self._on_package_ready)
         self._worker.progress.connect(self._on_progress)
         self._worker.error.connect(self._on_fetch_error)
+        self._worker.notice.connect(self._set_status)
+        self._worker.stopped.connect(self._on_fetch_stopped)
         self._thread.start()
 
     def _reload_deps(self) -> None:
@@ -328,6 +332,9 @@ class ProjectController(QObject):
                 dep.error_message = message
                 self._model.update_dep(dep)
 
+    def _on_fetch_stopped(self, reason: str) -> None:
+        self._stop_reason = reason
+
     def _on_fetch_finished(self) -> None:
         self._set_fetching(False)
         self._recompute_selection()
@@ -336,6 +343,12 @@ class ProjectController(QObject):
         if self._file_path:
             self._settings.update_last_checked(self._file_path)
             self._refresh_recents()
+
+        if self._stop_reason:
+            checked = sum(1 for d in self._deps if d.fetch_status == "done")
+            self._set_status(f"Stopped after {checked} of {len(self._deps)} packages: "
+                             f"{self._stop_reason}")
+            return
 
         has_updates = any(d.has_any_update for d in self._deps)
         errors = sum(1 for d in self._deps if d.fetch_status == "error")

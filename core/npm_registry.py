@@ -11,17 +11,18 @@ from typing import Optional
 import requests
 from packaging.version import Version, InvalidVersion
 
+from .http_client import HttpClient
 from .semver_utils import is_stable, categorize_bump, max_version
 
 REGISTRY = "https://registry.npmjs.org"
-TIMEOUT = 15  # seconds
 
 
 class NpmFetchError(Exception):
     pass
 
 
-def fetch_package_data(name: str, min_age_days: int) -> dict:
+def fetch_package_data(name: str, min_age_days: int,
+                       http: Optional[HttpClient] = None) -> dict:
     """
     Fetch the npm packument for *name* and return a dict:
         {
@@ -35,17 +36,19 @@ def fetch_package_data(name: str, min_age_days: int) -> dict:
         }
 
     ``min_age_days`` filters out versions published more recently than
-    that many days ago (0 = no filter).
+    that many days ago (0 = no filter).  Pass the fetch run's *http* client
+    to share its connection and pacing; its RateLimitedError and Cancelled
+    pass through.
     """
     url = f"{REGISTRY}/{_encode(name)}"
+    client = http if http is not None else HttpClient()
     try:
-        resp = requests.get(
-            url,
-            headers={"Accept": "application/json"},
-            timeout=TIMEOUT,
-        )
+        resp = client.get(url, headers={"Accept": "application/json"})
     except requests.RequestException as exc:
         raise NpmFetchError(str(exc)) from exc
+    finally:
+        if http is None:
+            client.close()
 
     if resp.status_code == 404:
         raise NpmFetchError(f"Package '{name}' not found in registry.")
