@@ -2,17 +2,15 @@
 npm registry HTTP client and version filtering.
 No Qt dependency — pure Python.
 """
+
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
-from typing import Optional
-
 import requests
-from packaging.version import Version, InvalidVersion
-
 from .http_client import HttpClient
-from .semver_utils import is_stable, categorize_bump, max_version
+from .semver_utils import categorize_bump, is_stable, max_version
+from datetime import UTC, datetime
+from packaging.version import InvalidVersion, Version
 
 REGISTRY = "https://registry.npmjs.org"
 
@@ -21,8 +19,7 @@ class NpmFetchError(Exception):
     pass
 
 
-def fetch_package_data(name: str, min_age_days: int,
-                       http: Optional[HttpClient] = None) -> dict:
+def fetch_package_data(name: str, min_age_days: int, http: HttpClient | None = None) -> dict:
     """
     Fetch the npm packument for *name* and return a dict:
         {
@@ -63,7 +60,7 @@ def fetch_package_data(name: str, min_age_days: int,
     time_map: dict[str, str] = data.get("time", {})
     all_versions: list[str] = list(data.get("versions", {}).keys())
     dist_tags: dict = data.get("dist-tags", {})
-    npm_latest: Optional[str] = dist_tags.get("latest")
+    npm_latest: str | None = dist_tags.get("latest")
 
     # Determine the "current" version to compare against.
     # The caller doesn't pass current_version here; we return the candidates
@@ -73,9 +70,7 @@ def fetch_package_data(name: str, min_age_days: int,
     old_enough = [v for v in stable_versions if _is_old_enough(time_map, v, min_age_days)]
 
     # Build age lookup for fast access
-    age_map: dict[str, Optional[int]] = {
-        v: _age_days(time_map, v) for v in old_enough
-    }
+    age_map: dict[str, int | None] = {v: _age_days(time_map, v) for v in old_enough}
 
     return {
         "versions": old_enough,
@@ -104,7 +99,7 @@ def resolve_updates(
           'major_age':    int | None,
         }
     """
-    best: dict[str, Optional[str]] = {"patch": None, "minor": None, "major": None}
+    best: dict[str, str | None] = {"patch": None, "minor": None, "major": None}
     age_map = registry_result.get("age_map", {})
     time_map = registry_result.get("time_map", {})
 
@@ -150,6 +145,7 @@ def resolve_updates(
 
 # ── internal helpers ─────────────────────────────────────────────────────────
 
+
 def _encode(name: str) -> str:
     """URL-encode scoped package names, e.g. @scope/pkg → @scope%2Fpkg."""
     if name.startswith("@"):
@@ -168,7 +164,7 @@ def _is_old_enough(time_map: dict, version: str, min_age_days: int) -> bool:
     return days is None or days >= min_age_days
 
 
-def _parse_ts(ts: Optional[str]) -> Optional[datetime]:
+def _parse_ts(ts: str | None) -> datetime | None:
     if not ts:
         return None
     try:
@@ -177,7 +173,7 @@ def _parse_ts(ts: Optional[str]) -> Optional[datetime]:
         return None
 
 
-def _earliest_in_major(time_map: dict, current_version: str) -> Optional[datetime]:
+def _earliest_in_major(time_map: dict, current_version: str) -> datetime | None:
     """Return the earliest publish date of any version in current_version's major series."""
     try:
         cur_major = Version(current_version).major
@@ -197,14 +193,14 @@ def _earliest_in_major(time_map: dict, current_version: str) -> Optional[datetim
     return min(dates) if dates else None
 
 
-def _age_days(time_map: dict, version: str) -> Optional[int]:
+def _age_days(time_map: dict, version: str) -> int | None:
     published = _parse_ts(time_map.get(version))
     if published is None:
         return None
-    return (datetime.now(timezone.utc) - published).days
+    return (datetime.now(UTC) - published).days
 
 
-def _extract_repo_url(repo: "dict | str | None") -> Optional[str]:
+def _extract_repo_url(repo: dict | str | None) -> str | None:
     """
     Normalise npm's ``repository`` field to a browseable https:// URL.
 
@@ -219,8 +215,8 @@ def _extract_repo_url(repo: "dict | str | None") -> Optional[str]:
     if not raw:
         return None
 
-    raw = re.sub(r"^git\+", "", raw)              # git+https:// → https://
-    raw = re.sub(r"^git://", "https://", raw)    # git:// → https://
+    raw = re.sub(r"^git\+", "", raw)  # git+https:// → https://
+    raw = re.sub(r"^git://", "https://", raw)  # git:// → https://
     raw = re.sub(r"^ssh://[^@]+@", "https://", raw)  # ssh://git@github.com/ → https://github.com/
     raw = re.sub(r"\.git$", "", raw.rstrip("/"))
 

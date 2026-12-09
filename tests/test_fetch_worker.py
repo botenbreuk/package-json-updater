@@ -10,25 +10,31 @@ Run from the repo root with:
 
     python -m unittest tests.test_fetch_worker
 """
+
 from __future__ import annotations
 
 import unittest
-from unittest import mock
-
-from PyQt6.QtCore import QCoreApplication
-
 from app.project_controller import ProjectController
 from core.http_client import Cancelled, RateLimitedError
 from models.dependency import DependencyInfo
 from models.settings import AppSettings
+from PyQt6.QtCore import QCoreApplication
+from unittest import mock
 from workers import fetch_worker
 from workers.fetch_worker import FetchWorker, stop_message, wait_message
 
 _app = QCoreApplication.instance() or QCoreApplication([])
 
-_UPDATES = {"latest_patch": None, "latest_minor": "1.1.0", "latest_major": None,
-            "patch_age": None, "minor_age": 30, "major_age": None,
-            "current_age": 400, "repo_url": None}
+_UPDATES = {
+    "latest_patch": None,
+    "latest_minor": "1.1.0",
+    "latest_major": None,
+    "patch_age": None,
+    "minor_age": 30,
+    "major_age": None,
+    "current_age": 400,
+    "repo_url": None,
+}
 
 
 def _dep(name: str) -> DependencyInfo:
@@ -62,8 +68,10 @@ class TestRateLimitedRun(unittest.TestCase):
         worker.stopped.connect(lambda reason: events.append(("stopped", reason)))
         worker.finished.connect(lambda: events.append(("finished",)))
         worker.progress.connect(lambda done, total: progress.append((done, total)))
-        with mock.patch.object(fetch_worker, "fetch_package_data", fetch), \
-                mock.patch.object(fetch_worker, "resolve_updates", lambda current, data: _UPDATES):
+        with (
+            mock.patch.object(fetch_worker, "fetch_package_data", fetch),
+            mock.patch.object(fetch_worker, "resolve_updates", lambda current, data: _UPDATES),
+        ):
             worker.run()
         return events, progress
 
@@ -77,20 +85,21 @@ class TestRateLimitedRun(unittest.TestCase):
             return {}
 
         cache = _Cache({"c": _UPDATES})
-        events, progress = self.run_worker([_dep("a"), _dep("b"), _dep("c"), _dep("d")],
-                                           fetch, cache)
+        events, progress = self.run_worker([_dep("a"), _dep("b"), _dep("c"), _dep("d")], fetch, cache)
 
-        reason = ("The npm registry is limiting requests from this computer (HTTP 429). "
-                  "Try again in about 5 minutes.")
+        reason = "The npm registry is limiting requests from this computer (HTTP 429). Try again in about 5 minutes."
         self.assertEqual(asked, ["a", "b"])
-        self.assertEqual(events, [
-            ("ready", "a"),
-            ("stopped", reason),
-            ("error", "b", f"Not checked: {reason}"),
-            ("ready", "c"),
-            ("error", "d", f"Not checked: {reason}"),
-            ("finished",),
-        ])
+        self.assertEqual(
+            events,
+            [
+                ("ready", "a"),
+                ("stopped", reason),
+                ("error", "b", f"Not checked: {reason}"),
+                ("ready", "c"),
+                ("error", "d", f"Not checked: {reason}"),
+                ("finished",),
+            ],
+        )
         self.assertEqual(progress[-1], (4, 4))
         self.assertTrue(cache.flushed)
 
@@ -107,18 +116,16 @@ class TestRateLimitedRun(unittest.TestCase):
 
 class TestMessages(unittest.TestCase):
     def test_wait_message(self) -> None:
-        self.assertEqual(wait_message(9.2, 429),
-                         "The npm registry asked to slow down (HTTP 429) — retrying in 10 s…")
-        self.assertEqual(wait_message(10, 503), "The npm registry is temporarily unavailable "
-                                                "(HTTP 503) — retrying in 10 s…")
+        self.assertEqual(wait_message(9.2, 429), "The npm registry asked to slow down (HTTP 429) — retrying in 10 s…")
+        self.assertEqual(
+            wait_message(10, 503), "The npm registry is temporarily unavailable (HTTP 503) — retrying in 10 s…"
+        )
 
     def test_stop_message_says_when_to_try_again(self) -> None:
         self.assertTrue(stop_message(RateLimitedError(429, None)).endswith("Try again later."))
         self.assertTrue(stop_message(RateLimitedError(429, 30)).endswith("Try again in a minute."))
-        self.assertTrue(stop_message(RateLimitedError(429, 7200))
-                        .endswith("Try again in about 2 hours."))
-        self.assertIn("temporarily unavailable (HTTP 503)",
-                      stop_message(RateLimitedError(503, None)))
+        self.assertTrue(stop_message(RateLimitedError(429, 7200)).endswith("Try again in about 2 hours."))
+        self.assertIn("temporarily unavailable (HTTP 503)", stop_message(RateLimitedError(503, None)))
 
 
 class TestStoppedRunStatus(unittest.TestCase):
@@ -127,8 +134,7 @@ class TestStoppedRunStatus(unittest.TestCase):
         checked, skipped = _dep("a"), _dep("b")
         checked.fetch_status, skipped.fetch_status = "done", "error"
         project._deps = [checked, skipped]
-        reason = ("The npm registry is limiting requests from this computer (HTTP 429). "
-                  "Try again later.")
+        reason = "The npm registry is limiting requests from this computer (HTTP 429). Try again later."
         project._on_fetch_stopped(reason)
         project._on_fetch_finished()
         self.assertEqual(project.statusMessage, f"Stopped after 1 of 2 packages: {reason}")

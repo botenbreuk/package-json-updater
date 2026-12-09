@@ -6,28 +6,31 @@ the asynchronously-fetched ``node`` / ``npm`` version strings shown in the
 status bar.  Screen-specific logic lives in dedicated controllers added in
 later migration chunks.
 """
+
 from __future__ import annotations
 
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
-
-from PyQt6.QtCore import (
-    QObject, QThread, pyqtProperty, pyqtSignal, pyqtSlot,
-)
-
 from _version import VERSION
 from core.node_env import node_path_env
 from core.npm_cache import NpmCache
 from core.package_manager import DEFAULT_MANAGER, PackageManager
+from datetime import UTC, datetime, timedelta
 from models.settings import AppSettings
+from PyQt6.QtCore import (
+    QObject,
+    QThread,
+    pyqtProperty,
+    pyqtSignal,
+    pyqtSlot,
+)
 
 
 def _fmt_ago(dt: datetime | None) -> str:
     if dt is None:
         return "never"
-    secs = (datetime.now(timezone.utc) - dt).total_seconds()
+    secs = (datetime.now(UTC) - dt).total_seconds()
     if secs < 60:
         return "just now"
     if secs < 3600:
@@ -60,7 +63,7 @@ def _fmt_duration(secs: float) -> str:
 class _VersionFetcher(QObject):
     """Fetches ``node --version`` and ``<manager> --version`` on a background thread."""
 
-    versions_ready = pyqtSignal(str, str, str)   # (manager_id, node_version, manager_version)
+    versions_ready = pyqtSignal(str, str, str)  # (manager_id, node_version, manager_version)
 
     def __init__(self, manager: PackageManager, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -77,8 +80,14 @@ class _VersionFetcher(QObject):
             if sys.platform != "win32":
                 program = shutil.which(cmd[0], path=env["PATH"]) or cmd[0]
             try:
-                r = subprocess.run([program, *cmd[1:]], capture_output=True, text=True,
-                                   timeout=6, env=env, shell=sys.platform == "win32")
+                r = subprocess.run(
+                    [program, *cmd[1:]],
+                    capture_output=True,
+                    text=True,
+                    timeout=6,
+                    env=env,
+                    shell=sys.platform == "win32",
+                )
                 return r.stdout.strip() if r.returncode == 0 else ""
             except Exception:
                 return ""
@@ -101,8 +110,9 @@ class AppController(QObject):
     flash = pyqtSignal(str)
     reFetchRequested = pyqtSignal()
 
-    def __init__(self, settings: AppSettings | None = None, cache: NpmCache | None = None,
-                 parent: QObject | None = None) -> None:
+    def __init__(
+        self, settings: AppSettings | None = None, cache: NpmCache | None = None, parent: QObject | None = None
+    ) -> None:
         super().__init__(parent)
         if settings is None:
             settings = AppSettings()
@@ -113,8 +123,7 @@ class AppController(QObject):
 
         self._node_version = ""
         self._manager_version = ""
-        self._active_manager = (PackageManager.from_id(self._settings.default_package_manager)
-                                or DEFAULT_MANAGER)
+        self._active_manager = PackageManager.from_id(self._settings.default_package_manager) or DEFAULT_MANAGER
         self._ver_jobs: list[tuple[QThread, _VersionFetcher]] = []
         self._start_version_fetch(self._active_manager)
 
@@ -242,9 +251,8 @@ class AppController(QObject):
         parts = [f"{count} {pkg} cached", f"last updated {_fmt_ago(newest_at)}"]
         if oldest_at is not None:
             expires_at = oldest_at + timedelta(hours=ttl)
-            remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
-            parts.append("refresh overdue" if remaining <= 0
-                         else f"refreshes in {_fmt_duration(remaining)}")
+            remaining = (expires_at - datetime.now(UTC)).total_seconds()
+            parts.append("refresh overdue" if remaining <= 0 else f"refreshes in {_fmt_duration(remaining)}")
         return " · ".join(parts)
 
     # ── package-manager settings ────────────────────────────────────────────────
@@ -269,8 +277,7 @@ class AppController(QObject):
         out = []
         for path, manager_id in sorted(self._settings.package_manager_overrides.items()):
             pm = PackageManager.from_id(manager_id)
-            out.append({"path": path, "manager": manager_id,
-                        "name": pm.display if pm else manager_id})
+            out.append({"path": path, "manager": manager_id, "name": pm.display if pm else manager_id})
         return out
 
     @pyqtSlot(str)
@@ -301,7 +308,7 @@ class AppController(QObject):
         if pm is None or pm is self._active_manager:
             return
         self._active_manager = pm
-        self._manager_version = ""          # clear until the new probe returns
+        self._manager_version = ""  # clear until the new probe returns
         self.versionsChanged.emit()
         self._start_version_fetch(pm)
 
@@ -338,7 +345,7 @@ class AppController(QObject):
 
     @pyqtSlot(str, str, str)
     def _on_versions_fetched(self, manager_id: str, node_v: str, mgr_v: str) -> None:
-        if manager_id == self._active_manager.id:      # ignore stale results
+        if manager_id == self._active_manager.id:  # ignore stale results
             self._node_version = node_v
             self._manager_version = mgr_v
         self.versionsChanged.emit()

@@ -6,6 +6,7 @@ Runs the Qt Quick (QML) front-end.
 Run with:
     python main.py [path/to/package.json]
 """
+
 import os
 import signal
 import sys
@@ -13,20 +14,19 @@ import sys
 # Make the project root importable from any working directory
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from _version import VERSION
+from app.app_controller import AppController
+from app.git_controller import GitController
+from app.install_controller import InstallController
+from app.nvm_controller import NvmController
+from app.package_manager_controller import PackageManagerController
+from app.project_controller import ProjectController
+from core.npm_cache import NpmCache
+from models.settings import AppSettings
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtWidgets import QApplication
-
-from app.app_controller import AppController
-from app.project_controller import ProjectController
-from app.install_controller import InstallController
-from app.git_controller import GitController
-from app.nvm_controller import NvmController
-from app.package_manager_controller import PackageManagerController
-from core.npm_cache import NpmCache
-from models.settings import AppSettings
-from _version import VERSION
 
 # Resource root: the PyInstaller bundle dir when frozen, else the source tree.
 _ROOT = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -62,12 +62,9 @@ def main() -> None:
 
     # The active package manager follows the open project; the status-bar
     # version follows the active package manager.
-    project_controller.projectChanged.connect(
-        lambda: pm_controller.setProject(project_controller.projectDir))
-    pm_controller.activeChanged.connect(
-        lambda: app_controller.refreshManagerVersion(pm_controller.activeId))
-    pm_controller.activeChanged.connect(
-        lambda: project_controller.setActivePackageManager(pm_controller.activeId))
+    project_controller.projectChanged.connect(lambda: pm_controller.setProject(project_controller.projectDir))
+    pm_controller.activeChanged.connect(lambda: app_controller.refreshManagerVersion(pm_controller.activeId))
+    pm_controller.activeChanged.connect(lambda: project_controller.setActivePackageManager(pm_controller.activeId))
     # Default / override edits in Settings re-resolve the open project's manager.
     app_controller.pmSettingsChanged.connect(pm_controller.reevaluate)
     # A pinned choice from the picker refreshes the Settings overrides list.

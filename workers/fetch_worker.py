@@ -17,16 +17,15 @@ the registry keeps refusing, the worker sends no more requests: cached
 results are still served, every other package gets a "Not checked" error,
 and ``stopped`` carries the reason.
 """
+
 from __future__ import annotations
 
 import math
-
-from PyQt6.QtCore import QObject, pyqtSignal
-
 from core.http_client import Cancelled, HttpClient, RateLimitedError
 from core.npm_cache import NpmCache
-from core.npm_registry import fetch_package_data, resolve_updates, NpmFetchError
+from core.npm_registry import NpmFetchError, fetch_package_data, resolve_updates
 from models.dependency import DependencyInfo
+from PyQt6.QtCore import QObject, pyqtSignal
 
 
 class FetchWorker(QObject):
@@ -81,8 +80,7 @@ class FetchWorker(QObject):
 
     def run(self) -> None:
         total = len(self._packages)
-        with HttpClient(should_stop=lambda: self._cancelled,
-                        on_wait=self._report_wait) as http:
+        with HttpClient(should_stop=lambda: self._cancelled, on_wait=self._report_wait) as http:
             for i, dep in enumerate(self._packages):
                 if self._cancelled:
                     break
@@ -142,8 +140,9 @@ class FetchWorker(QObject):
 
 def wait_message(seconds: float, status_code: int) -> str:
     """Status text while waiting out a back-off."""
-    what = ("The npm registry asked to slow down" if status_code == 429
-            else "The npm registry is temporarily unavailable")
+    what = (
+        "The npm registry asked to slow down" if status_code == 429 else "The npm registry is temporarily unavailable"
+    )
     return f"{what} (HTTP {status_code}) — retrying in {math.ceil(seconds)} s…"
 
 

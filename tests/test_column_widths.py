@@ -11,20 +11,19 @@ Run from the repo root with:
 
     python -m unittest tests.test_column_widths
 """
+
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-
-from PyQt6.QtCore import QCoreApplication
-
 from app.app_controller import AppController
 from app.dependency_model import row_id
 from app.project_controller import ProjectController
 from core.npm_cache import NpmCache
 from models.dependency import DependencyInfo
 from models.settings import AppSettings
+from PyQt6.QtCore import QCoreApplication
 
 _app = QCoreApplication.instance() or QCoreApplication([])
 
@@ -33,7 +32,8 @@ class IsolatedSettingsTest(unittest.TestCase):
     """Redirects AppSettings' storage to a throwaway directory per test."""
 
     def setUp(self) -> None:
-        cfg = tempfile.TemporaryDirectory(); self.addCleanup(cfg.cleanup)
+        cfg = tempfile.TemporaryDirectory()
+        self.addCleanup(cfg.cleanup)
         env_vars = ("XDG_CONFIG_HOME", "APPDATA", "XDG_CACHE_HOME")
         backup = {v: os.environ.get(v) for v in env_vars}
         for v in env_vars:
@@ -58,6 +58,7 @@ class IsolatedSettingsTest(unittest.TestCase):
 
 # ── AppSettings ──────────────────────────────────────────────────────────────
 
+
 class TestColumnWidthSettings(IsolatedSettingsTest):
     def test_defaults_to_empty(self) -> None:
         self.assertEqual(AppSettings().column_widths, {})
@@ -65,13 +66,13 @@ class TestColumnWidthSettings(IsolatedSettingsTest):
 
     def test_set_persists_immediately(self) -> None:
         AppSettings().set_column_widths({"group": 90, "major": 182.5})
-        self.assertEqual(self.fresh_loaded().column_widths,
-                         {"group": 90.0, "major": 182.5})
+        self.assertEqual(self.fresh_loaded().column_widths, {"group": 90.0, "major": 182.5})
 
     def test_set_drops_invalid_entries(self) -> None:
         s = AppSettings()
-        s.set_column_widths({"group": 90, "current": 0, "type": -10,
-                             "patch": "wide", "minor": True, "major": float("inf")})
+        s.set_column_widths(
+            {"group": 90, "current": 0, "type": -10, "patch": "wide", "minor": True, "major": float("inf")}
+        )
         self.assertEqual(s.column_widths, {"group": 90.0})
         self.assertEqual(self.fresh_loaded().column_widths, {"group": 90.0})
 
@@ -90,6 +91,7 @@ class TestColumnWidthSettings(IsolatedSettingsTest):
 
 # ── AppController ────────────────────────────────────────────────────────────
 
+
 class TestAppControllerColumnWidths(IsolatedSettingsTest):
     def test_initial_widths_come_from_settings(self) -> None:
         AppSettings().set_column_widths({"type": 96})
@@ -105,15 +107,14 @@ class TestAppControllerColumnWidths(IsolatedSettingsTest):
 
         appc.setColumnWidths({"current": 120, "major": 200})
 
-        self.assertEqual(self.fresh_loaded().column_widths,
-                         {"current": 120.0, "major": 200.0})
+        self.assertEqual(self.fresh_loaded().column_widths, {"current": 120.0, "major": 200.0})
         self.assertEqual(flashes, [])
 
 
 # ── ProjectController ────────────────────────────────────────────────────────
 
-def _dep(name: str, patch: str | None = None, minor: str | None = None,
-         major: str | None = None) -> DependencyInfo:
+
+def _dep(name: str, patch: str | None = None, minor: str | None = None, major: str | None = None) -> DependencyInfo:
     dep = DependencyInfo(name, "dependencies", "^1.2.3", "1.2.3")
     dep.latest_patch, dep.latest_minor, dep.latest_major = patch, minor, major
     dep.fetch_status = "done"
@@ -133,15 +134,15 @@ class TestLongestVersions(IsolatedSettingsTest):
         self.project._model.set_deps(self.project._deps)
 
     def test_empty_without_versions(self) -> None:
-        self.assertEqual(self.project.longestVersions,
-                         {"patch": "", "minor": "", "major": ""})
+        self.assertEqual(self.project.longestVersions, {"patch": "", "minor": "", "major": ""})
 
     def test_longest_version_per_column(self) -> None:
-        self.show_deps(_dep("a", patch="1.2.10", minor="1.3.0", major="2.0.0"),
-                       _dep("b", patch="1.2.4", minor="1.10.0-beta.1"),
-                       _dep("c", major="10.0.0"))
-        self.assertEqual(self.project.longestVersions,
-                         {"patch": "1.2.10", "minor": "1.10.0-beta.1", "major": "10.0.0"})
+        self.show_deps(
+            _dep("a", patch="1.2.10", minor="1.3.0", major="2.0.0"),
+            _dep("b", patch="1.2.4", minor="1.10.0-beta.1"),
+            _dep("c", major="10.0.0"),
+        )
+        self.assertEqual(self.project.longestVersions, {"patch": "1.2.10", "minor": "1.10.0-beta.1", "major": "10.0.0"})
         self.assertEqual(len(self.changes), 1)
 
     def test_follows_row_updates(self) -> None:

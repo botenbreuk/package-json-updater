@@ -10,28 +10,27 @@ Run from the repo root with:
 
     python -m unittest tests.test_update_modes
 """
+
 from __future__ import annotations
 
 import unittest
-
-from PyQt6.QtCore import QCoreApplication
-
 from app.project_controller import ProjectController
 from core.npm_cache import NpmCache
 from models.dependency import DependencyInfo
 from models.settings import AppSettings
+from PyQt6.QtCore import QCoreApplication
 
 _app = QCoreApplication.instance() or QCoreApplication([])
 
 
-def _dep(name: str, patch: str | None = None, minor: str | None = None,
-         major: str | None = None) -> DependencyInfo:
+def _dep(name: str, patch: str | None = None, minor: str | None = None, major: str | None = None) -> DependencyInfo:
     dep = DependencyInfo(name, "dependencies", "^1.2.3", "1.2.3")
     dep.latest_patch, dep.latest_minor, dep.latest_major = patch, minor, major
     return dep
 
 
 # ── per-dependency version choice ────────────────────────────────────────────
+
 
 class TestBestVersion(unittest.TestCase):
     def test_patch_mode_takes_only_the_patch(self) -> None:
@@ -56,6 +55,7 @@ class TestBestVersion(unittest.TestCase):
 
 
 # ── Update All confirmation ──────────────────────────────────────────────────
+
 
 class TestRequestUpdateAll(unittest.TestCase):
     def setUp(self) -> None:

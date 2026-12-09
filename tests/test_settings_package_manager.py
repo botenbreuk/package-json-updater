@@ -11,12 +11,12 @@ Run from the repo root with:
 
     python -m unittest tests.test_settings_package_manager
 """
+
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-
 from models.settings import AppSettings
 
 
@@ -51,6 +51,7 @@ class SettingsIsolationMixin(unittest.TestCase):
 
 # ── defaults ───────────────────────────────────────────────────────────────
 
+
 class TestDefaults(SettingsIsolationMixin):
     def test_field_defaults(self) -> None:
         s = AppSettings()
@@ -64,6 +65,7 @@ class TestDefaults(SettingsIsolationMixin):
 
 
 # ── round-trips ──────────────────────────────────────────────────────────────
+
 
 class TestRoundTrip(SettingsIsolationMixin):
     def test_default_manager_persists(self) -> None:
@@ -97,6 +99,7 @@ class TestRoundTrip(SettingsIsolationMixin):
 
 
 # ── override helpers ─────────────────────────────────────────────────────────
+
 
 class TestOverrideHelpers(SettingsIsolationMixin):
     def test_lookup_returns_none_when_unset(self) -> None:
@@ -140,10 +143,11 @@ class TestOverrideHelpers(SettingsIsolationMixin):
 
 # ── sanitization on load ─────────────────────────────────────────────────────
 
+
 class TestSanitization(SettingsIsolationMixin):
     def test_bad_default_manager_falls_back_to_npm(self) -> None:
         s = AppSettings()
-        s.default_package_manager = "deno"   # not supported
+        s.default_package_manager = "deno"  # not supported
         s.save()
         self.assertEqual(self.fresh_loaded().default_package_manager, "npm")
 

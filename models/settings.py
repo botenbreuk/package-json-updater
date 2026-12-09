@@ -4,13 +4,11 @@ import json
 import math
 import os
 import sys
+from core.package_manager import DEFAULT_MANAGER, Detection, PackageManager, detect
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-
 from PyQt6.QtCore import QSettings
-
-from core.package_manager import DEFAULT_MANAGER, Detection, PackageManager, detect
 
 ORG = "42nl"
 APP = "PackageJsonUpdater"
@@ -33,6 +31,7 @@ def _system_is_dark() -> bool:
     try:
         from PyQt6.QtCore import Qt
         from PyQt6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
             return app.styleHints().colorScheme() == Qt.ColorScheme.Dark
@@ -42,6 +41,7 @@ def _system_is_dark() -> bool:
     try:
         from PyQt6.QtGui import QPalette
         from PyQt6.QtWidgets import QApplication
+
         app = QApplication.instance()
         if app is not None:
             return app.palette().color(QPalette.ColorRole.WindowText).lightness() > 128
@@ -55,17 +55,17 @@ class AppSettings:
     min_age_days: int = 2
     cache_ttl_hours: int = 24
     last_opened_path: str = ""
-    theme: str = "system"          # "light" | "dark" | "system"
+    theme: str = "system"  # "light" | "dark" | "system"
     hide_uptodate: bool = True
     merge_patch_minor: bool = False
     recent_files: list = field(default_factory=list)
     # Each entry: {"path": str, "last_checked": str | None}
     pending_installs: dict = field(default_factory=dict)
     # {"path/to/package.json": ["dep-a", "dep-b"]}
-    default_package_manager: str = "npm"    # global fallback: npm | yarn | pnpm | bun
+    default_package_manager: str = "npm"  # global fallback: npm | yarn | pnpm | bun
     package_manager_overrides: dict = field(default_factory=dict)
     # {"path/to/project-dir": "npm" | "yarn" | "pnpm" | "bun"}
-    old_version_threshold: int = 12   # number of months or years (0 = disabled)
+    old_version_threshold: int = 12  # number of months or years (0 = disabled)
     old_version_unit: str = "months"  # "months" | "years"
     column_widths: dict = field(default_factory=dict)
     # {"group": 74.0, "major": 180.0, ...} — dependency-table columns, in pixels
@@ -181,19 +181,18 @@ class AppSettings:
         return {
             str(name): float(width)
             for name, width in raw.items()
-            if isinstance(width, (int, float)) and not isinstance(width, bool)
-            and math.isfinite(width) and width > 0
+            if isinstance(width, (int, float)) and not isinstance(width, bool) and math.isfinite(width) and width > 0
         }
 
     # ── persistence ───────────────────────────────────────────────────────────
 
     def load(self) -> None:
         s = _make_settings()
-        self.min_age_days     = int(s.value("min_age_days",     self.min_age_days))
-        self.cache_ttl_hours  = int(s.value("cache_ttl_hours",  self.cache_ttl_hours))
+        self.min_age_days = int(s.value("min_age_days", self.min_age_days))
+        self.cache_ttl_hours = int(s.value("cache_ttl_hours", self.cache_ttl_hours))
         self.last_opened_path = str(s.value("last_opened_path", self.last_opened_path))
-        self.hide_uptodate      = s.value("hide_uptodate",      self.hide_uptodate,      type=bool)
-        self.merge_patch_minor  = s.value("merge_patch_minor",  self.merge_patch_minor,  type=bool)
+        self.hide_uptodate = s.value("hide_uptodate", self.hide_uptodate, type=bool)
+        self.merge_patch_minor = s.value("merge_patch_minor", self.merge_patch_minor, type=bool)
         self.old_version_threshold = int(s.value("old_version_threshold", self.old_version_threshold))
         raw_unit = str(s.value("old_version_unit", self.old_version_unit))
         self.old_version_unit = raw_unit if raw_unit in ("months", "years") else "months"
@@ -207,7 +206,8 @@ class AppSettings:
             self.pending_installs = {}
 
         self.default_package_manager = self._sanitize_manager(
-            str(s.value("default_package_manager", self.default_package_manager)))
+            str(s.value("default_package_manager", self.default_package_manager))
+        )
         try:
             raw_overrides = json.loads(s.value("package_manager_overrides", "{}"))
         except Exception:
@@ -231,17 +231,17 @@ class AppSettings:
 
     def save(self) -> None:
         s = _make_settings()
-        s.setValue("min_age_days",     self.min_age_days)
-        s.setValue("cache_ttl_hours",  self.cache_ttl_hours)
+        s.setValue("min_age_days", self.min_age_days)
+        s.setValue("cache_ttl_hours", self.cache_ttl_hours)
         s.setValue("last_opened_path", self.last_opened_path)
-        s.setValue("theme",            self.theme)
-        s.setValue("hide_uptodate",          self.hide_uptodate)
-        s.setValue("merge_patch_minor",      self.merge_patch_minor)
-        s.setValue("old_version_threshold",  self.old_version_threshold)
-        s.setValue("old_version_unit",       self.old_version_unit)
-        s.setValue("recent_files",     json.dumps(self.recent_files))
+        s.setValue("theme", self.theme)
+        s.setValue("hide_uptodate", self.hide_uptodate)
+        s.setValue("merge_patch_minor", self.merge_patch_minor)
+        s.setValue("old_version_threshold", self.old_version_threshold)
+        s.setValue("old_version_unit", self.old_version_unit)
+        s.setValue("recent_files", json.dumps(self.recent_files))
         s.setValue("pending_installs", json.dumps(self.pending_installs))
-        s.setValue("default_package_manager",   self.default_package_manager)
+        s.setValue("default_package_manager", self.default_package_manager)
         s.setValue("package_manager_overrides", json.dumps(self.package_manager_overrides))
-        s.setValue("column_widths",             json.dumps(self.column_widths))
-        s.remove("dark_mode")   # clean up migrated key
+        s.setValue("column_widths", json.dumps(self.column_widths))
+        s.remove("dark_mode")  # clean up migrated key

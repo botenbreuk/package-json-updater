@@ -5,11 +5,11 @@ Holds only entries whose ``package.json`` still exists on disk; the owning
 controller separately tracks whether any recents ever existed (to choose
 between the list and the "no recent files" empty state).
 """
+
 from __future__ import annotations
 
 import os
 from datetime import datetime
-
 from PyQt6.QtCore import QAbstractListModel, QModelIndex, Qt
 
 PATH_ROLE = Qt.ItemDataRole.UserRole
@@ -62,10 +62,11 @@ class RecentFilesModel(QAbstractListModel):
 
 # ── module helpers (ported from ui/start_screen.py) ────────────────────────────
 
+
 def _shorten_path(path: str, max_len: int = 55) -> str:
     home = os.path.expanduser("~")
     if path.startswith(home):
-        path = "~" + path[len(home):]
+        path = "~" + path[len(home) :]
     if len(path) <= max_len:
         return path
     parts = path.split(os.sep)

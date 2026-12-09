@@ -5,24 +5,24 @@ panel — the global default and the per-folder override list/removal.
 Storage is isolated to a temp config dir; a QCoreApplication is created so the
 controller's Qt machinery works headlessly.
 """
+
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-
-from PyQt6.QtCore import QCoreApplication
-
-from models.settings import AppSettings
-from core.npm_cache import NpmCache
 from app.app_controller import AppController
+from core.npm_cache import NpmCache
+from models.settings import AppSettings
+from PyQt6.QtCore import QCoreApplication
 
 _app = QCoreApplication.instance() or QCoreApplication([])
 
 
 class AppControllerPmTest(unittest.TestCase):
     def setUp(self) -> None:
-        cfg = tempfile.TemporaryDirectory(); self.addCleanup(cfg.cleanup)
+        cfg = tempfile.TemporaryDirectory()
+        self.addCleanup(cfg.cleanup)
         env_vars = ("XDG_CONFIG_HOME", "APPDATA", "XDG_CACHE_HOME")
         backup = {v: os.environ.get(v) for v in env_vars}
         for v in env_vars:
@@ -37,7 +37,8 @@ class AppControllerPmTest(unittest.TestCase):
 
         self.addCleanup(restore)
 
-        self.settings = AppSettings(); self.settings.load()
+        self.settings = AppSettings()
+        self.settings.load()
         self.appc = AppController(self.settings, NpmCache())
         self.addCleanup(self.appc.shutdown)
 
@@ -50,7 +51,8 @@ class AppControllerPmTest(unittest.TestCase):
         self.appc.setDefaultPackageManager("pnpm")
         self.assertEqual(self.appc.defaultPackageManager, "pnpm")
         self.assertEqual(len(spy), 1)
-        reloaded = AppSettings(); reloaded.load()
+        reloaded = AppSettings()
+        reloaded.load()
         self.assertEqual(reloaded.default_package_manager, "pnpm")
 
     def test_set_default_invalid_is_noop(self) -> None:
@@ -68,7 +70,8 @@ class AppControllerPmTest(unittest.TestCase):
         self.settings.set_package_manager_override("/a", "yarn")
         self.appc.removePackageManagerOverride("/a")
         self.assertEqual(self.appc.packageManagerOverrides, [])
-        reloaded = AppSettings(); reloaded.load()
+        reloaded = AppSettings()
+        reloaded.load()
         self.assertEqual(reloaded.package_manager_overrides, {})
 
     def test_picker_pin_refreshes_overrides_list(self) -> None:
@@ -76,6 +79,7 @@ class AppControllerPmTest(unittest.TestCase):
         # Settings panel — Pm and App share the settings object, but App still
         # needs its notify to fire. main.py wires overridesChanged -> pmSettingsChanged.
         from app.package_manager_controller import PackageManagerController
+
         pm = PackageManagerController(self.settings)
         pm.overridesChanged.connect(self.appc.pmSettingsChanged)
         spy: list[int] = []
@@ -85,8 +89,9 @@ class AppControllerPmTest(unittest.TestCase):
         pm.choose("pnpm", True)
 
         self.assertTrue(spy, "pmSettingsChanged should fire so the panel re-reads the list")
-        self.assertEqual(self.appc.packageManagerOverrides,
-                         [{"path": "/tmp/demo-proj", "manager": "pnpm", "name": "pnpm"}])
+        self.assertEqual(
+            self.appc.packageManagerOverrides, [{"path": "/tmp/demo-proj", "manager": "pnpm", "name": "pnpm"}]
+        )
 
 
 if __name__ == "__main__":

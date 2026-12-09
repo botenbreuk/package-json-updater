@@ -15,21 +15,22 @@ Resolution precedence (see ``detect``):
     4. multiple lockfiles                                → ambiguous, ask
     5. nothing found                                     → the global default
 """
+
 from __future__ import annotations
 
 import json
 import os
 from dataclasses import dataclass
-from enum import Enum
-from typing import Optional
+from enum import Enum, StrEnum
 
 
 @dataclass(frozen=True)
 class _Spec:
     """Static metadata for one package manager."""
-    id: str                     # stable key: "npm" | "yarn" | "pnpm" | "bun"
-    display: str                # human label shown in the UI
-    binary: str                 # executable name to spawn / resolve on PATH
+
+    id: str  # stable key: "npm" | "yarn" | "pnpm" | "bun"
+    display: str  # human label shown in the UI
+    binary: str  # executable name to spawn / resolve on PATH
     lockfiles: tuple[str, ...]  # lockfile names that identify this manager
 
 
@@ -40,11 +41,11 @@ class PackageManager(Enum):
     this order so candidate lists are deterministic.
     """
 
-    NPM  = _Spec("npm",  "npm",  "npm",  ("package-lock.json", "npm-shrinkwrap.json"))
+    NPM = _Spec("npm", "npm", "npm", ("package-lock.json", "npm-shrinkwrap.json"))
     YARN = _Spec("yarn", "Yarn", "yarn", ("yarn.lock",))
     PNPM = _Spec("pnpm", "pnpm", "pnpm", ("pnpm-lock.yaml",))
     # bun.lock is the text lockfile (Bun >= 1.2); bun.lockb is the older binary one.
-    BUN  = _Spec("bun",  "Bun",  "bun",  ("bun.lock", "bun.lockb"))
+    BUN = _Spec("bun", "Bun", "bun", ("bun.lock", "bun.lockb"))
 
     # ── metadata passthrough ─────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ class PackageManager(Enum):
     # ── lookup ───────────────────────────────────────────────────────────
 
     @classmethod
-    def from_id(cls, value: "str | PackageManager | None") -> Optional["PackageManager"]:
+    def from_id(cls, value: str | PackageManager | None) -> PackageManager | None:
         """Resolve a manager from its id (case-insensitive) or pass one through.
 
         Returns ``None`` for unknown / empty values so callers can fall back.
@@ -111,8 +112,9 @@ class PackageManager(Enum):
 DEFAULT_MANAGER = PackageManager.NPM
 
 
-class DetectionSource(str, Enum):
+class DetectionSource(StrEnum):
     """Which rule in the precedence chain decided the result."""
+
     OVERRIDE = "override"
     PACKAGE_JSON_FIELD = "package-json-field"
     LOCKFILE = "lockfile"
@@ -128,10 +130,11 @@ class Detection:
     :attr:`DetectionSource.AMBIGUOUS` — in which case ``candidates`` holds the
     managers whose lockfiles were found so the UI can prompt the user.
     """
-    manager: Optional[PackageManager]
+
+    manager: PackageManager | None
     source: DetectionSource
     candidates: tuple[PackageManager, ...] = ()
-    lockfile_dir: Optional[str] = None
+    lockfile_dir: str | None = None
 
     @property
     def is_ambiguous(self) -> bool:
@@ -141,8 +144,8 @@ class Detection:
 def detect(
     project_dir: str,
     *,
-    override: "str | PackageManager | None" = None,
-    default: "str | PackageManager" = DEFAULT_MANAGER,
+    override: str | PackageManager | None = None,
+    default: str | PackageManager = DEFAULT_MANAGER,
 ) -> Detection:
     """Resolve the package manager for *project_dir*.
 
@@ -169,10 +172,8 @@ def detect(
     found_dir, managers = _scan_lockfiles(project_dir)
     if managers:
         if len(managers) == 1:
-            return Detection(managers[0], DetectionSource.LOCKFILE,
-                             tuple(managers), found_dir)
-        return Detection(None, DetectionSource.AMBIGUOUS,
-                         tuple(managers), found_dir)
+            return Detection(managers[0], DetectionSource.LOCKFILE, tuple(managers), found_dir)
+        return Detection(None, DetectionSource.AMBIGUOUS, tuple(managers), found_dir)
 
     # 5. nothing to go on — use the global default.
     return Detection(fallback, DetectionSource.DEFAULT)
@@ -180,7 +181,8 @@ def detect(
 
 # ── helpers ──────────────────────────────────────────────────────────────
 
-def _manager_from_package_json(project_dir: str) -> Optional[PackageManager]:
+
+def _manager_from_package_json(project_dir: str) -> PackageManager | None:
     """Read the ``packageManager`` field from ``<project_dir>/package.json``.
 
     Handles corepack's ``"<name>@<version>"`` (and ``...+sha`` hashed) form.
@@ -202,7 +204,7 @@ def _manager_from_package_json(project_dir: str) -> Optional[PackageManager]:
     return PackageManager.from_id(name)
 
 
-def _scan_lockfiles(start_dir: str) -> tuple[Optional[str], list[PackageManager]]:
+def _scan_lockfiles(start_dir: str) -> tuple[str | None, list[PackageManager]]:
     """Walk up from *start_dir* to the nearest ancestor that has any lockfile.
 
     Returns ``(directory, managers)`` where *managers* are the distinct
@@ -215,7 +217,7 @@ def _scan_lockfiles(start_dir: str) -> tuple[Optional[str], list[PackageManager]
         if managers:
             return current, managers
         parent = os.path.dirname(current)
-        if parent == current:          # reached the filesystem root
+        if parent == current:  # reached the filesystem root
             return None, []
         current = parent
 

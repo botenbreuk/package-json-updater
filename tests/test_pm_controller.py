@@ -7,24 +7,25 @@ Signals are delivered synchronously to Python slots (direct connections), so a
 QCoreApplication is enough — no event loop needed.  Storage is isolated to a
 temp config dir so nothing touches the developer's real settings.
 """
+
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-
-from PyQt6.QtCore import QCoreApplication
-
-from models.settings import AppSettings
 from app.package_manager_controller import PackageManagerController
+from models.settings import AppSettings
+from PyQt6.QtCore import QCoreApplication
 
 _app = QCoreApplication.instance() or QCoreApplication([])
 
 
 class PmControllerTest(unittest.TestCase):
     def setUp(self) -> None:
-        proj = tempfile.TemporaryDirectory(); self.addCleanup(proj.cleanup)
-        cfg = tempfile.TemporaryDirectory();  self.addCleanup(cfg.cleanup)
+        proj = tempfile.TemporaryDirectory()
+        self.addCleanup(proj.cleanup)
+        cfg = tempfile.TemporaryDirectory()
+        self.addCleanup(cfg.cleanup)
         self.proj = proj.name
 
         backup = {v: os.environ.get(v) for v in ("XDG_CONFIG_HOME", "APPDATA")}
@@ -72,7 +73,7 @@ class PmControllerTest(unittest.TestCase):
         seen: list[str] = []
         pm.showPicker.connect(lambda cid: seen.append(cid))
         pm.setProject(self.proj)
-        pm.setProject(self.proj)          # e.g. re-emitted projectChanged after a bulk update
+        pm.setProject(self.proj)  # e.g. re-emitted projectChanged after a bulk update
         self.assertEqual(len(seen), 1)
 
     # ── choosing ───────────────────────────────────────────────────────────
@@ -93,13 +94,14 @@ class PmControllerTest(unittest.TestCase):
         self.assertTrue(changed)
 
         # a fresh controller over the reloaded settings resolves straight to pnpm
-        reloaded = AppSettings(); reloaded.load()
+        reloaded = AppSettings()
+        reloaded.load()
         pm2 = PackageManagerController(reloaded)
         seen: list[str] = []
         pm2.showPicker.connect(lambda cid: seen.append(cid))
         pm2.setProject(self.proj)
         self.assertEqual(pm2.activeId, "pnpm")
-        self.assertEqual(seen, [])         # no prompt — the pin resolved it
+        self.assertEqual(seen, [])  # no prompt — the pin resolved it
 
     def test_choose_one_off_does_not_persist(self) -> None:
         self.touch("yarn.lock")
@@ -116,7 +118,7 @@ class PmControllerTest(unittest.TestCase):
         pm = PackageManagerController(AppSettings())
         pm.setProject(self.proj)
         pm.choose("deno", True)
-        self.assertEqual(pm.activeId, "yarn")   # unchanged
+        self.assertEqual(pm.activeId, "yarn")  # unchanged
 
     # ── introspection ──────────────────────────────────────────────────────
 

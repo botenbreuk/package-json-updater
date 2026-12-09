@@ -3,19 +3,23 @@ Controller that runs the active package manager's install command in the
 project directory and streams the output live to the QML overlay.  Exposed to
 QML as the ``Install`` property.
 """
+
 from __future__ import annotations
 
 import re
 import shutil
 import sys
-
-from PyQt6.QtCore import (
-    QObject, QProcess, QProcessEnvironment, pyqtProperty, pyqtSignal, pyqtSlot,
-)
-
 from core.node_env import node_path_env
 from core.package_manager import PackageManager
 from models.settings import AppSettings
+from PyQt6.QtCore import (
+    QObject,
+    QProcess,
+    QProcessEnvironment,
+    pyqtProperty,
+    pyqtSignal,
+    pyqtSlot,
+)
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]|\x1b\][^\x07]*\x07|\x1b[()][AB012]")
 
@@ -36,7 +40,7 @@ class InstallController(QObject):
         self._process: QProcess | None = None
         self._manager: PackageManager | None = None
         self._running = False
-        self._status = "running"          # running | ok | error
+        self._status = "running"  # running | ok | error
         self._status_text = ""
         self._output = ""
 

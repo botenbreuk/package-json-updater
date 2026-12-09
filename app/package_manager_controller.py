@@ -6,27 +6,26 @@ The heavy lifting (detection + persistence) lives in ``core.package_manager``
 and ``AppSettings``; this class just holds the current selection, tells QML
 when to prompt, and applies the user's choice.
 """
+
 from __future__ import annotations
 
 import os
-
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
-
 from core.package_manager import PackageManager
 from models.settings import AppSettings
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 
 class PackageManagerController(QObject):
     activeChanged = pyqtSignal()
-    overridesChanged = pyqtSignal()       # a per-folder pin was added/changed
-    showPicker = pyqtSignal(str)          # currentId — ask QML to open the dialog
+    overridesChanged = pyqtSignal()  # a per-folder pin was added/changed
+    showPicker = pyqtSignal(str)  # currentId — ask QML to open the dialog
 
     def __init__(self, settings: AppSettings, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._settings = settings
         self._project_dir = ""
-        self._active = settings.active_package_manager("")   # global default at startup
-        self._session_pm: PackageManager | None = None   # session-only pick, not persisted
+        self._active = settings.active_package_manager("")  # global default at startup
+        self._session_pm: PackageManager | None = None  # session-only pick, not persisted
 
     # ── exposed state ─────────────────────────────────────────────────────────
 
@@ -44,8 +43,7 @@ class PackageManagerController(QObject):
 
     @pyqtProperty(bool, notify=activeChanged)
     def hasOverride(self) -> bool:
-        return bool(self._project_dir) and \
-            self._settings.package_manager_override(self._project_dir) is not None
+        return bool(self._project_dir) and self._settings.package_manager_override(self._project_dir) is not None
 
     # ── project tracking ──────────────────────────────────────────────────────
 
@@ -56,7 +54,7 @@ class PackageManagerController(QObject):
         if project_dir == self._project_dir:
             return
         self._project_dir = project_dir
-        self._session_pm = None          # new project clears any session-only pick
+        self._session_pm = None  # new project clears any session-only pick
         detection = self._settings.resolve_package_manager(project_dir)
         self._active = self._settings.active_package_manager(project_dir)
         self.activeChanged.emit()
@@ -89,10 +87,10 @@ class PackageManagerController(QObject):
             return
         if remember and self._project_dir:
             self._settings.set_package_manager_override(self._project_dir, pm.id)
-            self._session_pm = None      # persisted — no longer session-only
+            self._session_pm = None  # persisted — no longer session-only
             self.overridesChanged.emit()
         else:
-            self._session_pm = pm        # track so reevaluate() doesn't overwrite it
+            self._session_pm = pm  # track so reevaluate() doesn't overwrite it
         self._active = pm
         self.activeChanged.emit()
 

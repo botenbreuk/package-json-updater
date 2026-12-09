@@ -17,16 +17,20 @@ nvm is a shell function, not an executable, so every command below sources
 ``~/.nvm/nvm.sh`` in a throwaway bash process first — the same install
 location ``core/node_env.py`` already reads directly when resolving PATH.
 """
+
 from __future__ import annotations
 
 import os
 import shlex
-
-from PyQt6.QtCore import (
-    QObject, QProcess, QProcessEnvironment, pyqtProperty, pyqtSignal, pyqtSlot,
-)
-
 from core.node_env import node_path_env
+from PyQt6.QtCore import (
+    QObject,
+    QProcess,
+    QProcessEnvironment,
+    pyqtProperty,
+    pyqtSignal,
+    pyqtSlot,
+)
 
 _NVM_DIR = os.path.expanduser("~/.nvm")
 _NVM_SH = os.path.join(_NVM_DIR, "nvm.sh")
@@ -34,18 +38,15 @@ _USE_FAILED_MARKER = "__PJU_NVM_USE_FAILED__"
 
 
 def _nvm_preamble() -> str:
-    return (
-        f"export NVM_DIR={shlex.quote(_NVM_DIR)}\n"
-        f"[ -s {shlex.quote(_NVM_SH)} ] && . {shlex.quote(_NVM_SH)}\n"
-    )
+    return f"export NVM_DIR={shlex.quote(_NVM_DIR)}\n[ -s {shlex.quote(_NVM_SH)} ] && . {shlex.quote(_NVM_SH)}\n"
 
 
 class NvmController(QObject):
     busyChanged = pyqtSignal()
     statusChanged = pyqtSignal()
-    notInstalled = pyqtSignal(str)          # version — `nvm use` failed because it's missing
-    switched = pyqtSignal(str, bool)        # version, pinnedDefault — action succeeded
-    failed = pyqtSignal(str)                # message — unexpected nvm failure
+    notInstalled = pyqtSignal(str)  # version — `nvm use` failed because it's missing
+    switched = pyqtSignal(str, bool)  # version, pinnedDefault — action succeeded
+    failed = pyqtSignal(str)  # message — unexpected nvm failure
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -54,7 +55,7 @@ class NvmController(QObject):
         self._status_text = ""
         self._output = ""
         self._pending_version = ""
-        self._pending_mode = ""        # "use" | "install"
+        self._pending_mode = ""  # "use" | "install"
         self._pending_pin_default = False
 
     @pyqtProperty(bool, notify=busyChanged)
@@ -80,8 +81,7 @@ class NvmController(QObject):
             return
         self._pending_pin_default = pin_default
         script = _nvm_preamble() + (
-            f"nvm use {shlex.quote(version)} "
-            f"|| {{ echo {shlex.quote(_USE_FAILED_MARKER)}; exit 7; }}\n"
+            f"nvm use {shlex.quote(version)} || {{ echo {shlex.quote(_USE_FAILED_MARKER)}; exit 7; }}\n"
         )
         if pin_default:
             script += f"nvm alias default {shlex.quote(version)}\n"

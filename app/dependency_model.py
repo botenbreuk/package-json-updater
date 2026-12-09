@@ -6,21 +6,28 @@ roles the QML delegate needs; ``DependencyFilterProxy`` applies the group /
 hide-up-to-date / old-only filters.  Theming and age formatting are done in
 QML — this layer is data-only.
 """
+
 from __future__ import annotations
 
 import re
-
-from PyQt6.QtCore import (
-    QAbstractListModel, QModelIndex, QSortFilterProxyModel, Qt,
-)
-
 from models.dependency import DependencyInfo
+from PyQt6.QtCore import (
+    QAbstractListModel,
+    QModelIndex,
+    QSortFilterProxyModel,
+    Qt,
+)
 
 # ── constraint-type detection (ported from ui/dependency_table.py) ─────────────
 
 _TYPE_LABEL = {
-    "caret": "Compatible", "tilde": "Tilde", "exact": "Exact", "range": "Range",
-    "wildcard": "Wildcard", "any": "Any", "local": "Local",
+    "caret": "Compatible",
+    "tilde": "Tilde",
+    "exact": "Exact",
+    "range": "Range",
+    "wildcard": "Wildcard",
+    "any": "Any",
+    "local": "Local",
 }
 
 
@@ -55,11 +62,29 @@ def repo_label(url: str) -> str:
 # ── roles ──────────────────────────────────────────────────────────────────────
 
 _ROLE_NAMES = [
-    "rowId", "name", "overrideParent", "group", "groupLabel", "rawConstraint",
-    "constraintType", "constraintTypeLabel", "currentAge", "needsInstall",
-    "repoUrl", "repoLabel", "npmUrl", "fetchStatus", "errorMessage",
-    "patchVersion", "minorVersion", "majorVersion", "patchAge", "minorAge",
-    "majorAge", "selected", "selectable",
+    "rowId",
+    "name",
+    "overrideParent",
+    "group",
+    "groupLabel",
+    "rawConstraint",
+    "constraintType",
+    "constraintTypeLabel",
+    "currentAge",
+    "needsInstall",
+    "repoUrl",
+    "repoLabel",
+    "npmUrl",
+    "fetchStatus",
+    "errorMessage",
+    "patchVersion",
+    "minorVersion",
+    "majorVersion",
+    "patchAge",
+    "minorAge",
+    "majorAge",
+    "selected",
+    "selectable",
 ]
 _BASE = int(Qt.ItemDataRole.UserRole)
 ROLE = {name: _BASE + i for i, name in enumerate(_ROLE_NAMES)}
@@ -176,9 +201,7 @@ class DependencyModel(QAbstractListModel):
     def clear_selection(self) -> None:
         self._selected.clear()
         if self._deps:
-            self.dataChanged.emit(self.index(0, 0),
-                                  self.index(len(self._deps) - 1, 0),
-                                  [ROLE["selected"]])
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self._deps) - 1, 0), [ROLE["selected"]])
 
     def selected_deps(self) -> list[DependencyInfo]:
         return [d for d in self._deps if row_id(d) in self._selected]
@@ -187,8 +210,7 @@ class DependencyModel(QAbstractListModel):
         """The longest version offered in each update column ('' when it has none)."""
         longest = {"patch": "", "minor": "", "major": ""}
         for dep in self._deps:
-            for key, version in (("patch", dep.latest_patch), ("minor", dep.latest_minor),
-                                 ("major", dep.latest_major)):
+            for key, version in (("patch", dep.latest_patch), ("minor", dep.latest_minor), ("major", dep.latest_major)):
                 if version and len(version) > len(longest[key]):
                     longest[key] = version
         return longest
@@ -229,13 +251,11 @@ class DependencyFilterProxy(QSortFilterProxyModel):
             return False
 
         if self._hide_uptodate:
-            if (dep.fetch_status == "done" and not dep.has_any_update
-                    and not dep.needs_install):
+            if dep.fetch_status == "done" and not dep.has_any_update and not dep.needs_install:
                 return False
 
         if self._old_only:
-            is_old = (dep.current_age is not None and self._old_threshold > 0
-                      and dep.current_age >= self._old_threshold)
+            is_old = dep.current_age is not None and self._old_threshold > 0 and dep.current_age >= self._old_threshold
             if dep.fetch_status not in ("loading", "pending") and not is_old:
                 return False
 

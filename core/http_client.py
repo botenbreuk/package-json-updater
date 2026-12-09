@@ -14,25 +14,23 @@ No Qt dependency — pure Python.
   ``MAX_RETRY_WAIT``, or keeps refusing, it raises ``RateLimitedError`` so
   the caller stops instead of sending more requests.
 """
+
 from __future__ import annotations
 
+import requests
 import threading
 import time
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
-from typing import Callable, Optional
-
-import requests
-
 from _version import VERSION
+from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
-USER_AGENT = (f"package-json-updater/{VERSION} "
-              "(+https://github.com/botenbreuk/package-json-updater)")
-TIMEOUT = 15             # seconds per request
-MIN_INTERVAL = 0.2       # seconds between request starts: at most 5 per second
-MAX_RETRIES = 2          # retries after a 429 / 503 before giving up
+USER_AGENT = f"package-json-updater/{VERSION} (+https://github.com/botenbreuk/package-json-updater)"
+TIMEOUT = 15  # seconds per request
+MIN_INTERVAL = 0.2  # seconds between request starts: at most 5 per second
+MAX_RETRIES = 2  # retries after a 429 / 503 before giving up
 DEFAULT_RETRY_WAIT = 10  # seconds without a Retry-After; doubles on the second retry
-MAX_RETRY_WAIT = 60      # seconds; a longer Retry-After stops the run instead
+MAX_RETRY_WAIT = 60  # seconds; a longer Retry-After stops the run instead
 
 _RETRY_STATUSES = (429, 503)
 
@@ -43,7 +41,7 @@ _last_start = float("-inf")  # time.monotonic() when the latest request was sent
 class RateLimitedError(Exception):
     """The server keeps answering 429 / 503: stop sending requests."""
 
-    def __init__(self, status_code: int, retry_after: Optional[float]) -> None:
+    def __init__(self, status_code: int, retry_after: float | None) -> None:
         super().__init__(f"HTTP {status_code}")
         self.status_code = status_code
         self.retry_after = retry_after  # seconds the server asked for, if it said
@@ -63,8 +61,8 @@ class HttpClient:
     def __init__(
         self,
         should_stop: Callable[[], bool] = lambda: False,
-        on_wait: Optional[Callable[[float, int], None]] = None,
-        session: Optional[requests.Session] = None,
+        on_wait: Callable[[float, int], None] | None = None,
+        session: requests.Session | None = None,
     ) -> None:
         self._should_stop = should_stop
         self._on_wait = on_wait
@@ -124,7 +122,7 @@ class HttpClient:
             time.sleep(min(left, 0.1))
 
 
-def parse_http_date(value: Optional[str]) -> Optional[datetime]:
+def parse_http_date(value: str | None) -> datetime | None:
     """An HTTP date header (e.g. Last-Modified) as a UTC datetime; None if absent or invalid."""
     if not value:
         return None
@@ -133,11 +131,11 @@ def parse_http_date(value: Optional[str]) -> Optional[datetime]:
     except (TypeError, ValueError, IndexError):
         return None
     if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
-    return when.astimezone(timezone.utc)
+        when = when.replace(tzinfo=UTC)
+    return when.astimezone(UTC)
 
 
-def retry_after_seconds(value: Optional[str]) -> Optional[float]:
+def retry_after_seconds(value: str | None) -> float | None:
     """A Retry-After header (delay-seconds or an HTTP date) in seconds; None if absent or invalid."""
     if not value:
         return None
@@ -147,4 +145,4 @@ def retry_after_seconds(value: Optional[str]) -> Optional[float]:
     when = parse_http_date(value)
     if when is None:
         return None
-    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    return max(0.0, (when - datetime.now(UTC)).total_seconds())

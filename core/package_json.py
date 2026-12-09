@@ -2,15 +2,14 @@
 Read and write package.json files while preserving formatting.
 No Qt dependency — pure Python.
 """
+
 from __future__ import annotations
 
 import json
+from .semver_utils import apply_prefix, parse_constraint
+from models.dependency import DependencyInfo
 from pathlib import Path
 from shutil import copy2
-from typing import Optional
-
-from models.dependency import DependencyInfo
-from .semver_utils import parse_constraint, apply_prefix
 
 GROUPS = ("dependencies", "devDependencies", "overrides")
 
@@ -45,13 +44,15 @@ def load(path: str) -> tuple[dict, list[DependencyInfo]]:
                     bare = parsed.get("version") or ""
                     if not bare:
                         continue
-                    deps.append(DependencyInfo(
-                        name=nested_name,
-                        group=group,
-                        raw_constraint=nested_constraint,
-                        current_version=bare,
-                        override_parent=name,
-                    ))
+                    deps.append(
+                        DependencyInfo(
+                            name=nested_name,
+                            group=group,
+                            raw_constraint=nested_constraint,
+                            current_version=bare,
+                            override_parent=name,
+                        )
+                    )
                 continue
 
             if not isinstance(constraint, str):
@@ -65,12 +66,14 @@ def load(path: str) -> tuple[dict, list[DependencyInfo]]:
             if not bare:
                 continue
 
-            deps.append(DependencyInfo(
-                name=name,
-                group=group,
-                raw_constraint=constraint,
-                current_version=bare,
-            ))
+            deps.append(
+                DependencyInfo(
+                    name=name,
+                    group=group,
+                    raw_constraint=constraint,
+                    current_version=bare,
+                )
+            )
 
     return data, deps
 
@@ -88,12 +91,12 @@ def save(
     raw_constraint is preserved.
     """
     bak = path + ".bak"
-    copy2(path, bak)   # backup before any changes
+    copy2(path, bak)  # backup before any changes
 
     data = _deep_copy(original_data)
 
     for dep, new_version in updates:
-        group: Optional[dict] = data.get(dep.group)
+        group: dict | None = data.get(dep.group)
         if group is None:
             continue
         new_constraint = apply_prefix(dep.raw_constraint, new_version)
@@ -111,12 +114,13 @@ def save(
     try:
         Path(path).write_text(text, encoding="utf-8")
     except Exception:
-        raise   # backup remains so the original can be recovered
+        raise  # backup remains so the original can be recovered
     else:
-        Path(bak).unlink(missing_ok=True)   # write succeeded — clean up
+        Path(bak).unlink(missing_ok=True)  # write succeeded — clean up
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
+
 
 def _deep_copy(obj):
     """Minimal deep copy for JSON-compatible dicts/lists."""

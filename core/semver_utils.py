@@ -2,13 +2,11 @@
 npm-compatible version constraint parsing and bump categorisation.
 No Qt dependency — pure Python.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Optional
-
-from packaging.version import Version, InvalidVersion
-
+from packaging.version import InvalidVersion, Version
 
 # ── constraint parser ────────────────────────────────────────────────────────
 
@@ -21,8 +19,8 @@ _VERSION_RE = re.compile(
     rf"(?P<rest>[^\s]*)?$"
 )
 
-_RANGE_RE = re.compile(r"^\s*(.+?)\s*\|\|\s*(.+)\s*$")   # a || b  → take first
-_SPACE_RANGE_RE = re.compile(r"^\s*(\S+)\s+\S+\s*$")     # ">=1.2.3 <2" → take first
+_RANGE_RE = re.compile(r"^\s*(.+?)\s*\|\|\s*(.+)\s*$")  # a || b  → take first
+_SPACE_RANGE_RE = re.compile(r"^\s*(\S+)\s+\S+\s*$")  # ">=1.2.3 <2" → take first
 
 
 def parse_constraint(raw: str) -> dict:
@@ -47,12 +45,24 @@ def parse_constraint(raw: str) -> dict:
         return _any()
 
     if s.startswith("workspace:"):
-        return {"type": "workspace", "prefix": "workspace:", "version": None,
-                "major": None, "minor": None, "patch": None}
+        return {
+            "type": "workspace",
+            "prefix": "workspace:",
+            "version": None,
+            "major": None,
+            "minor": None,
+            "patch": None,
+        }
 
     if s.startswith("file:") or s.startswith("link:") or s.startswith("portal:"):
-        return {"type": "local", "prefix": s.split(":")[0] + ":",
-                "version": None, "major": None, "minor": None, "patch": None}
+        return {
+            "type": "local",
+            "prefix": s.split(":")[0] + ":",
+            "version": None,
+            "major": None,
+            "minor": None,
+            "patch": None,
+        }
 
     # Handle "a || b" — take first alternative
     m_or = _RANGE_RE.match(s)
@@ -106,11 +116,10 @@ def parse_constraint(raw: str) -> dict:
 
 
 def _any() -> dict:
-    return {"type": "any", "prefix": "", "version": None,
-            "major": None, "minor": None, "patch": None}
+    return {"type": "any", "prefix": "", "version": None, "major": None, "minor": None, "patch": None}
 
 
-def _to_int(s: str) -> Optional[int]:
+def _to_int(s: str) -> int | None:
     if s in ("x", "X", "*", ""):
         return 0
     try:
@@ -143,7 +152,8 @@ def is_stable(version_str: str) -> bool:
 
 # ── bump categorisation ──────────────────────────────────────────────────────
 
-def categorize_bump(current: str, candidate: str) -> Optional[str]:
+
+def categorize_bump(current: str, candidate: str) -> str | None:
     """
     Compare two bare version strings.
     Returns 'patch', 'minor', 'major', or None (not an upgrade / parse error).
@@ -165,7 +175,7 @@ def categorize_bump(current: str, candidate: str) -> Optional[str]:
     return None
 
 
-def max_version(a: Optional[str], b: Optional[str]) -> Optional[str]:
+def max_version(a: str | None, b: str | None) -> str | None:
     """Return the higher of two version strings (either may be None)."""
     if a is None:
         return b
@@ -178,6 +188,7 @@ def max_version(a: Optional[str], b: Optional[str]) -> Optional[str]:
 
 
 # ── write-back helper ────────────────────────────────────────────────────────
+
 
 def apply_prefix(original_constraint: str, new_bare_version: str) -> str:
     """

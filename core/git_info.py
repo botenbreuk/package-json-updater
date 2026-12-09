@@ -4,13 +4,13 @@ Lightweight git status helpers for the start screen.
 All operations are purely local (no network fetch), so they are fast
 enough to run synchronously while building the recent-files list.
 """
+
 from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
-from typing import Optional
 
-_git_available: Optional[bool] = None
+_git_available: bool | None = None
 
 
 def is_git_available() -> bool:
@@ -31,14 +31,16 @@ class GitInfo:
     behind: int  # commits behind upstream; 0 = synced or no upstream configured
 
 
-def get_git_info(directory: str) -> Optional[GitInfo]:
+def get_git_info(directory: str) -> GitInfo | None:
     """Return GitInfo for *directory*, or None if it is not inside a git repo."""
 
     def _run(args: list[str]) -> tuple[int, str]:
         try:
             r = subprocess.run(
                 ["git", "-C", directory] + args,
-                capture_output=True, text=True, timeout=3,
+                capture_output=True,
+                text=True,
+                timeout=3,
             )
             return r.returncode, r.stdout.strip()
         except Exception:

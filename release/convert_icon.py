@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Convert assets/app_icon_clean.png to platform-specific icon formats."""
+
 import shutil
 import subprocess
 import sys
@@ -13,8 +14,8 @@ except ImportError:
     sys.exit(1)
 
 PROJECT_ROOT = Path(__file__).parent.parent
-SOURCE_PNG   = PROJECT_ROOT / "assets" / "app_icon_clean.png"
-OUTPUT_DIR   = Path(__file__).parent / "icons"
+SOURCE_PNG = PROJECT_ROOT / "assets" / "app_icon_clean.png"
+OUTPUT_DIR = Path(__file__).parent / "icons"
 
 
 def resized(size: int) -> Image.Image:

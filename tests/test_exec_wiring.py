@@ -11,15 +11,15 @@ Run from the repo root with:
 
     python -m unittest tests.test_exec_wiring
 """
+
 from __future__ import annotations
 
 import os
 import tempfile
 import unittest
-from unittest import mock
-
 from core.package_manager import PackageManager
 from models.settings import AppSettings
+from unittest import mock
 
 NPM = PackageManager.NPM
 YARN = PackageManager.YARN
@@ -42,6 +42,7 @@ class ProjectDirMixin(unittest.TestCase):
 
 
 # ── settings-driven resolution ────────────────────────────────────────────
+
 
 class TestManagerResolution(ProjectDirMixin):
     def _settings(self, *, default: str = "npm", overrides: dict | None = None) -> AppSettings:
@@ -73,8 +74,8 @@ class TestManagerResolution(ProjectDirMixin):
     def test_ambiguous_falls_back_to_first_candidate(self) -> None:
         self.touch("yarn.lock")
         self.touch("pnpm-lock.yaml")
-        s = self._settings(default="npm")           # npm is not a candidate here
-        self.assertEqual(s.active_package_manager(self.dir), YARN)   # first in enum order
+        s = self._settings(default="npm")  # npm is not a candidate here
+        self.assertEqual(s.active_package_manager(self.dir), YARN)  # first in enum order
 
     def test_resolve_exposes_ambiguity(self) -> None:
         self.touch("yarn.lock")
@@ -87,9 +88,11 @@ class TestManagerResolution(ProjectDirMixin):
 
 # ── install command construction ──────────────────────────────────────────
 
+
 class TestInstallInvocation(unittest.TestCase):
     def test_posix_uses_manager_binary_and_install(self) -> None:
         from app.install_controller import InstallController
+
         for pm in PackageManager:
             with self.subTest(manager=pm.id):
                 program, args = InstallController._invocation(pm, os.environ.get("PATH", ""))
@@ -99,6 +102,7 @@ class TestInstallInvocation(unittest.TestCase):
 
     def test_windows_wraps_in_cmd(self) -> None:
         from app.install_controller import InstallController
+
         with mock.patch("app.install_controller.sys.platform", "win32"):
             program, args = InstallController._invocation(PNPM, "")
             self.assertEqual(program, "cmd.exe")
@@ -107,30 +111,41 @@ class TestInstallInvocation(unittest.TestCase):
 
 # ── external-install detection (all lockfiles, including bun) ──────────────
 
+
 class TestInstallRanExternally(ProjectDirMixin):
     def _pkg(self) -> str:
         return os.path.join(self.dir, "package.json")
 
     def test_bun_lockb_counts(self) -> None:
         from app.project_controller import ProjectController
-        self.touch("package.json"); self.set_mtime("package.json", 1000)
-        self.touch("bun.lockb");    self.set_mtime("bun.lockb", 2000)
+
+        self.touch("package.json")
+        self.set_mtime("package.json", 1000)
+        self.touch("bun.lockb")
+        self.set_mtime("bun.lockb", 2000)
         self.assertTrue(ProjectController._install_ran_externally(self._pkg()))
 
     def test_bun_text_lock_counts(self) -> None:
         from app.project_controller import ProjectController
-        self.touch("package.json"); self.set_mtime("package.json", 1000)
-        self.touch("bun.lock");     self.set_mtime("bun.lock", 2000)
+
+        self.touch("package.json")
+        self.set_mtime("package.json", 1000)
+        self.touch("bun.lock")
+        self.set_mtime("bun.lock", 2000)
         self.assertTrue(ProjectController._install_ran_externally(self._pkg()))
 
     def test_stale_lockfile_is_not_external(self) -> None:
         from app.project_controller import ProjectController
-        self.touch("package.json");      self.set_mtime("package.json", 2000)
-        self.touch("package-lock.json"); self.set_mtime("package-lock.json", 1000)
+
+        self.touch("package.json")
+        self.set_mtime("package.json", 2000)
+        self.touch("package-lock.json")
+        self.set_mtime("package-lock.json", 1000)
         self.assertFalse(ProjectController._install_ran_externally(self._pkg()))
 
     def test_no_lockfile_is_not_external(self) -> None:
         from app.project_controller import ProjectController
+
         self.touch("package.json")
         self.assertFalse(ProjectController._install_ran_externally(self._pkg()))
 

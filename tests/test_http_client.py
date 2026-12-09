@@ -10,18 +10,23 @@ Run from the repo root with:
 
     python -m unittest tests.test_http_client
 """
+
 from __future__ import annotations
 
 import unittest
-from datetime import datetime, timedelta, timezone
-from email.utils import format_datetime
-from unittest import mock
-
 from _version import VERSION
 from core import http_client
 from core.http_client import (
-    Cancelled, HttpClient, RateLimitedError, parse_http_date, retry_after_seconds,
+    Cancelled,
+    HttpClient,
+    RateLimitedError,
+    parse_http_date,
+    retry_after_seconds,
 )
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
+from itertools import pairwise
+from unittest import mock
 
 
 class _Clock:
@@ -69,16 +74,17 @@ class _Session:
 class _ClientTest(unittest.TestCase):
     def setUp(self) -> None:
         self.clock = _Clock()
-        for patcher in (mock.patch.object(http_client, "time", self.clock),
-                        mock.patch.object(http_client, "_last_start", float("-inf"))):
+        for patcher in (
+            mock.patch.object(http_client, "time", self.clock),
+            mock.patch.object(http_client, "_last_start", float("-inf")),
+        ):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.waits: list[tuple[float, int]] = []
 
     def client(self, *responses: _Response) -> HttpClient:
         self.session = _Session(list(responses), self.clock)
-        return HttpClient(on_wait=lambda s, code: self.waits.append((s, code)),
-                          session=self.session)
+        return HttpClient(on_wait=lambda s, code: self.waits.append((s, code)), session=self.session)
 
 
 class TestPacing(_ClientTest):
@@ -87,7 +93,7 @@ class TestPacing(_ClientTest):
         for _ in range(3):
             client.get("https://registry.npmjs.org/a")
         starts = self.session.starts
-        for earlier, later in zip(starts, starts[1:]):
+        for earlier, later in pairwise(starts):
             self.assertGreaterEqual(later - earlier, http_client.MIN_INTERVAL - 1e-9)
 
     def test_no_wait_when_the_previous_request_was_long_ago(self) -> None:
@@ -111,19 +117,16 @@ class TestBackOff(_ClientTest):
         self.assertGreaterEqual(self.session.starts[1] - self.session.starts[0], 3)
 
     def test_understands_a_retry_after_date(self) -> None:
-        when = datetime.now(timezone.utc) + timedelta(seconds=30)
-        client = self.client(
-            _Response(429, {"Retry-After": format_datetime(when, usegmt=True)}),
-            _Response(200))
+        when = datetime.now(UTC) + timedelta(seconds=30)
+        client = self.client(_Response(429, {"Retry-After": format_datetime(when, usegmt=True)}), _Response(200))
         client.get("https://registry.npmjs.org/a")
-        (wait, _code), = self.waits
+        ((wait, _code),) = self.waits
         self.assertAlmostEqual(wait, 30, delta=2)
 
     def test_backs_off_without_retry_after(self) -> None:
         client = self.client(_Response(503), _Response(503), _Response(200))
         self.assertEqual(client.get("https://registry.npmjs.org/a").status_code, 200)
-        self.assertEqual(self.waits, [(http_client.DEFAULT_RETRY_WAIT, 503),
-                                      (2 * http_client.DEFAULT_RETRY_WAIT, 503)])
+        self.assertEqual(self.waits, [(http_client.DEFAULT_RETRY_WAIT, 503), (2 * http_client.DEFAULT_RETRY_WAIT, 503)])
 
     def test_gives_up_when_the_server_keeps_refusing(self) -> None:
         refusals = [_Response(429, {"Retry-After": "1"})] * (http_client.MAX_RETRIES + 1)
@@ -143,11 +146,12 @@ class TestBackOff(_ClientTest):
 
     def test_cancel_while_waiting(self) -> None:
         stop: list[bool] = []
-        self.session = _Session([_Response(429, {"Retry-After": "30"}), _Response(200)],
-                                self.clock)
-        client = HttpClient(should_stop=lambda: bool(stop),
-                            on_wait=lambda s, code: stop.append(True),  # cancel mid-wait
-                            session=self.session)
+        self.session = _Session([_Response(429, {"Retry-After": "30"}), _Response(200)], self.clock)
+        client = HttpClient(
+            should_stop=lambda: bool(stop),
+            on_wait=lambda s, code: stop.append(True),  # cancel mid-wait
+            session=self.session,
+        )
         with self.assertRaises(Cancelled):
             client.get("https://registry.npmjs.org/a")
         self.assertEqual(len(self.session.starts), 1)
@@ -168,12 +172,11 @@ class TestHeaderParsing(unittest.TestCase):
         self.assertIsNone(retry_after_seconds("soon"))
 
     def test_retry_after_in_the_past_means_now(self) -> None:
-        past = datetime.now(timezone.utc) - timedelta(hours=1)
+        past = datetime.now(UTC) - timedelta(hours=1)
         self.assertEqual(retry_after_seconds(format_datetime(past, usegmt=True)), 0.0)
 
     def test_http_date(self) -> None:
-        self.assertEqual(parse_http_date("Tue, 03 Nov 2026 03:40:51 GMT"),
-                         datetime(2026, 11, 3, 3, 40, 51, tzinfo=timezone.utc))
+        self.assertEqual(parse_http_date("Tue, 03 Nov 2026 03:40:51 GMT"), datetime(2026, 11, 3, 3, 40, 51, tzinfo=UTC))
         self.assertIsNone(parse_http_date("yesterday"))
         self.assertIsNone(parse_http_date(None))
 

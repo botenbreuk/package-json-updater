@@ -139,11 +139,31 @@ python main.py
 
 ---
 
+## Linting and formatting
+
+The code is checked and formatted with [Ruff](https://docs.astral.sh/ruff/); its settings are in
+`pyproject.toml`. Ruff is only needed for development, so it is pinned in `requirements-dev.txt`
+(which also installs `requirements.txt`) and stays out of the release build:
+
+```bash
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+
+ruff check .          # report problems
+ruff check . --fix    # fix what can be fixed automatically
+ruff format .         # format the code
+```
+
+In VS Code, install the Ruff extension (`charliermarsh.ruff`) and select it as the Python formatter.
+
+---
+
 ## Updating dependencies
 
 The dependencies are pinned to exact versions (`==`), the same in `requirements.txt`,
 `pyproject.toml` and the Requirements section above, so every install and release
-build uses the versions that were tested. To move to newer versions:
+build uses the versions that were tested. Ruff, the development-only linter, is pinned
+in `requirements-dev.txt`. To move to newer versions:
 
 ```bash
 # 1. See which dependencies have a newer version
@@ -151,12 +171,13 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 python -m pip list --outdated
 
 # 2. Change the pinned versions in requirements.txt, pyproject.toml and the
-#    Requirements section above, then install them; this also upgrades the
-#    packages the dependencies themselves use
+#    Requirements section above (Ruff: requirements-dev.txt), then install them;
+#    this also upgrades the packages the dependencies themselves use
 python -m pip install --upgrade pip
-python -m pip install --upgrade --upgrade-strategy eager -r requirements.txt
+python -m pip install --upgrade --upgrade-strategy eager -r requirements-dev.txt
 
-# 3. Run the tests, then start the app and click through it (the tests don't cover the QML)
+# 3. Run Ruff and the tests, then start the app and click through it (the tests don't cover the QML)
+ruff check . && ruff format --check .
 python -m unittest discover -s tests -t .
 python main.py
 ```

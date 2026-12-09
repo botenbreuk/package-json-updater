@@ -6,13 +6,13 @@ Pure stdlib (unittest); run from the repo root with:
     python -m unittest tests.test_package_manager
     python -m unittest discover -s tests -t .
 """
+
 from __future__ import annotations
 
 import json
 import os
 import tempfile
 import unittest
-
 from core.package_manager import (
     DEFAULT_MANAGER,
     Detection,
@@ -20,6 +20,7 @@ from core.package_manager import (
     PackageManager,
     detect,
 )
+from dataclasses import FrozenInstanceError
 
 NPM = PackageManager.NPM
 YARN = PackageManager.YARN
@@ -59,14 +60,14 @@ class ProjectDirMixin(unittest.TestCase):
 
 # ── metadata & command builders ───────────────────────────────────────────
 
+
 class TestMetadata(unittest.TestCase):
     def test_ids_display_and_binary(self) -> None:
         self.assertEqual(NPM.id, "npm")
         self.assertEqual(YARN.id, "yarn")
         self.assertEqual(PNPM.id, "pnpm")
         self.assertEqual(BUN.id, "bun")
-        self.assertEqual((NPM.display, YARN.display, PNPM.display, BUN.display),
-                         ("npm", "Yarn", "pnpm", "Bun"))
+        self.assertEqual((NPM.display, YARN.display, PNPM.display, BUN.display), ("npm", "Yarn", "pnpm", "Bun"))
         for pm in PackageManager:
             self.assertEqual(pm.binary, pm.id)
 
@@ -132,6 +133,7 @@ class TestCommandBuilders(unittest.TestCase):
 
 # ── detection: single lockfile (the common case) ──────────────────────────
 
+
 class TestDetectSingleLockfile(ProjectDirMixin):
     def test_each_lockfile_resolves(self) -> None:
         cases = {
@@ -164,6 +166,7 @@ class TestDetectSingleLockfile(ProjectDirMixin):
 
 # ── detection: ambiguity ──────────────────────────────────────────────────
 
+
 class TestDetectAmbiguous(ProjectDirMixin):
     def test_two_managers_prompt(self) -> None:
         self.touch("package-lock.json")
@@ -191,6 +194,7 @@ class TestDetectAmbiguous(ProjectDirMixin):
 
 
 # ── detection: precedence ─────────────────────────────────────────────────
+
 
 class TestDetectPrecedence(ProjectDirMixin):
     def test_override_beats_everything(self) -> None:
@@ -244,6 +248,7 @@ class TestDetectPrecedence(ProjectDirMixin):
 
 # ── detection: fallback ───────────────────────────────────────────────────
 
+
 class TestDetectFallback(ProjectDirMixin):
     def test_nothing_found_defaults_to_npm(self) -> None:
         self.write_package_json({"name": "demo"})
@@ -277,10 +282,11 @@ class TestDetectFallback(ProjectDirMixin):
 
 # ── detection: monorepo walk-up ───────────────────────────────────────────
 
+
 class TestDetectMonorepo(ProjectDirMixin):
     def test_lockfile_found_in_parent(self) -> None:
-        self.touch("pnpm-lock.yaml")                     # repo root == self.dir
-        pkg = self.subdir("packages", "app")             # nested package
+        self.touch("pnpm-lock.yaml")  # repo root == self.dir
+        pkg = self.subdir("packages", "app")  # nested package
         self.write_package_json({"name": "app"}, in_dir=pkg)
         result = detect(pkg)
         self.assertEqual(result.manager, PNPM)
@@ -288,9 +294,9 @@ class TestDetectMonorepo(ProjectDirMixin):
         self.assertEqual(result.lockfile_dir, os.path.abspath(self.dir))
 
     def test_nearest_lockfile_wins_over_ancestor(self) -> None:
-        self.touch("pnpm-lock.yaml")                     # root
+        self.touch("pnpm-lock.yaml")  # root
         pkg = self.subdir("packages", "app")
-        self.touch("yarn.lock", in_dir=pkg)              # closer lockfile
+        self.touch("yarn.lock", in_dir=pkg)  # closer lockfile
         result = detect(pkg)
         self.assertEqual(result.manager, YARN)
         self.assertEqual(result.lockfile_dir, os.path.abspath(pkg))
@@ -306,12 +312,13 @@ class TestDetectMonorepo(ProjectDirMixin):
 
 # ── detection: robustness ─────────────────────────────────────────────────
 
+
 class TestDetectRobustness(ProjectDirMixin):
     def test_malformed_package_json_is_ignored(self) -> None:
         self.write_package_json("{ this is not valid json ")
         self.touch("yarn.lock")
         result = detect(self.dir)
-        self.assertEqual(result.manager, YARN)      # fell through cleanly
+        self.assertEqual(result.manager, YARN)  # fell through cleanly
         self.assertEqual(result.source, DetectionSource.LOCKFILE)
 
     def test_non_object_package_json_is_ignored(self) -> None:
@@ -333,7 +340,7 @@ class TestDetectRobustness(ProjectDirMixin):
     def test_detection_result_is_frozen(self) -> None:
         result = detect(self.dir)
         self.assertIsInstance(result, Detection)
-        with self.assertRaises(Exception):
+        with self.assertRaises(FrozenInstanceError):
             result.manager = YARN  # type: ignore[misc]
 
 
