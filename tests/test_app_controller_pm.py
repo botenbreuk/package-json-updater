@@ -19,6 +19,17 @@ from PyQt6.QtCore import QCoreApplication
 _app = QCoreApplication.instance() or QCoreApplication([])
 
 
+def _shut_down(appc: AppController) -> None:
+    """
+    Stop *appc*'s version probe, then deliver what the probe queued while
+    *appc* is still alive.  Left queued, it would reach *appc* after the
+    garbage collector has taken it apart, crashing whichever later test runs
+    the event loop.
+    """
+    appc.shutdown()
+    QCoreApplication.sendPostedEvents()
+
+
 class AppControllerPmTest(unittest.TestCase):
     def setUp(self) -> None:
         cfg = tempfile.TemporaryDirectory()
@@ -40,7 +51,7 @@ class AppControllerPmTest(unittest.TestCase):
         self.settings = AppSettings()
         self.settings.load()
         self.appc = AppController(self.settings, NpmCache())
-        self.addCleanup(self.appc.shutdown)
+        self.addCleanup(_shut_down, self.appc)
 
     def test_default_defaults_to_npm(self) -> None:
         self.assertEqual(self.appc.defaultPackageManager, "npm")

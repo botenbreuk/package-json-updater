@@ -28,6 +28,17 @@ from PyQt6.QtCore import QCoreApplication
 _app = QCoreApplication.instance() or QCoreApplication([])
 
 
+def _shut_down(appc: AppController) -> None:
+    """
+    Stop *appc*'s version probe, then deliver what the probe queued while
+    *appc* is still alive.  Left queued, it would reach *appc* after the
+    garbage collector has taken it apart, crashing whichever later test runs
+    the event loop.
+    """
+    appc.shutdown()
+    QCoreApplication.sendPostedEvents()
+
+
 class IsolatedSettingsTest(unittest.TestCase):
     """Redirects AppSettings' storage to a throwaway directory per test."""
 
@@ -96,12 +107,12 @@ class TestAppControllerColumnWidths(IsolatedSettingsTest):
     def test_initial_widths_come_from_settings(self) -> None:
         AppSettings().set_column_widths({"type": 96})
         appc = AppController(self.fresh_loaded(), NpmCache())
-        self.addCleanup(appc.shutdown)
+        self.addCleanup(_shut_down, appc)
         self.assertEqual(appc.columnWidthsInitial, {"type": 96.0})
 
     def test_set_persists_without_flash(self) -> None:
         appc = AppController(self.fresh_loaded(), NpmCache())
-        self.addCleanup(appc.shutdown)
+        self.addCleanup(_shut_down, appc)
         flashes: list[str] = []
         appc.flash.connect(flashes.append)
 

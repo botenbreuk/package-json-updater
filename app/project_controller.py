@@ -9,11 +9,13 @@ from __future__ import annotations
 import os
 from .dependency_model import DependencyFilterProxy, DependencyModel, row_id
 from .recent_files_model import RecentFilesModel
+from collections.abc import Callable
 from core.npm_cache import NpmCache
 from core.package_json import load as load_package
 from core.package_json import save as save_package
 from core.package_manager import PackageManager
 from core.semver_utils import apply_prefix
+from functools import partial
 from models.dependency import DependencyInfo
 from models.settings import AppSettings
 from PyQt6.QtCore import (
@@ -63,6 +65,7 @@ class ProjectController(QObject):
 
         self._thread: QThread | None = None
         self._worker: FetchWorker | None = None
+        self._check = 0  # number of the current check (see _from_run)
         self._zombie_threads: list = []
         self._is_fetching = False
         self._fetch_completed = 0
@@ -277,6 +280,7 @@ class ProjectController(QObject):
         if (reload_file or bypass_cache) and self._file_path:
             self._reload_deps()
         if not self._deps:
+            self._set_status("")  # nothing to check: leave no cancelled check's progress behind
             return
 
         for dep in self._deps:
@@ -293,28 +297,34 @@ class ProjectController(QObject):
         self._set_fetching(True)
         self._set_status(f"Fetching updates for {len(self._deps)} packages…")
 
-        self._worker = FetchWorker(
+        worker = FetchWorker(
             self._deps,
             self._settings.min_age_days,
             cache=self._cache,
             cache_ttl_hours=self._settings.cache_ttl_hours,
             bypass_cache=bypass_cache,
         )
-        self._thread = QThread()
-        self._worker.moveToThread(self._thread)
-        self._thread.started.connect(self._worker.run)
-        self._worker.finished.connect(self._thread.quit)
-        self._worker.finished.connect(self._worker.deleteLater)
-        self._thread.finished.connect(self._thread.deleteLater)
-        self._thread.finished.connect(self._on_fetch_finished)
-        self._thread.finished.connect(self._on_thread_cleanup)
-        self._worker.package_ready.connect(self._on_package_ready)
-        self._worker.progress.connect(self._on_progress)
-        self._worker.error.connect(self._on_fetch_error)
-        self._worker.activity.connect(self._on_fetch_activity)
-        self._worker.notice.connect(self._on_fetch_notice)
-        self._worker.stopped.connect(self._on_fetch_stopped)
-        self._thread.start()
+        thread = QThread()
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.finished.connect(thread.quit)
+        worker.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        # Handled only while this is the current check (see _from_run), so a
+        # cancelled check can't end or alter the one that replaced it.
+        self._check += 1
+        for signal, handler in (
+            (worker.package_ready, self._on_package_ready),
+            (worker.progress, self._on_progress),
+            (worker.error, self._on_fetch_error),
+            (worker.activity, self._on_fetch_activity),
+            (worker.notice, self._on_fetch_notice),
+            (worker.stopped, self._on_fetch_stopped),
+            (thread.finished, self._on_fetch_finished),
+        ):
+            signal.connect(partial(self._from_run, self._check, handler))
+        self._worker, self._thread = worker, thread
+        thread.start()
 
     def _reload_deps(self) -> None:
         try:
@@ -379,6 +389,8 @@ class ProjectController(QObject):
         self._stop_reason = reason
 
     def _on_fetch_finished(self) -> None:
+        self._worker = None  # both delete themselves (deleteLater)
+        self._thread = None
         self._set_fetching(False)
         self._set_activity("")
         self._recompute_selection()
@@ -423,11 +435,27 @@ class ProjectController(QObject):
                 pass
         self._worker = None
         self._thread = None
+        # A new number drops what the cancelled check still sends (see
+        # _from_run), so its end is shown here rather than when its thread
+        # winds down.
+        self._check += 1
+        self._set_fetching(False)
+        self._set_activity("")
 
-    def _on_thread_cleanup(self) -> None:
-        if self._thread is self.sender():
-            self._thread = None
-            self._worker = None
+    def _from_run(self, check: int, handler: Callable[..., None], *args) -> None:
+        """
+        Pass a signal of check number *check* on to *handler*, unless that
+        check was cancelled since (the file was closed, or a new check
+        started): what it had queued still arrives, and is dropped here.
+
+        Told apart by number, not with sender(), which returns None once a
+        cancelled check's objects are deleted, nor by holding the worker
+        here: the connection would then keep it in a reference cycle, which
+        the garbage collector may clear while a signal is still queued for
+        it, and PyQt can crash delivering that signal.
+        """
+        if check == self._check:
+            handler(*args)
 
     # ── single-row update ────────────────────────────────────────────────────
 

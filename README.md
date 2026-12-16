@@ -248,6 +248,7 @@ package-json-updater/
 │   ├── test_package_manager.py            # detection + command builders
 │   ├── test_http_client.py                # request pacing + 429 back-off
 │   ├── test_fetch_worker.py               # rate-limited fetch runs
+│   ├── test_fetch_restart.py              # restart or close mid-check
 │   ├── test_settings_package_manager.py   # settings persistence
 │   ├── test_exec_wiring.py                # install/version wiring
 │   ├── test_pm_controller.py              # picker + overrides
