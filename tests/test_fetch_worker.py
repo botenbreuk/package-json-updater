@@ -1,7 +1,8 @@
 """
 Tests for a fetch run that the npm registry rate-limits: the worker stops
 sending requests, still serves cached results, marks the rest as not
-checked and says why, and the status bar reports how far it got.
+checked and says why, and the status bar reports how far it got.  Also
+what the line above the progress bar says while a run is going.
 
 The registry functions and cache are fakes: nothing touches the network or
 the user's own cache and settings files.
@@ -114,6 +115,19 @@ class TestRateLimitedRun(unittest.TestCase):
         self.assertEqual(progress, [(1, 3)])
 
 
+class TestActivity(unittest.TestCase):
+    def test_says_which_package_it_checks(self) -> None:
+        worker = FetchWorker([_dep("react"), _dep("cached"), _dep("@scope/pkg")], 2, cache=_Cache({"cached": _UPDATES}))
+        said: list[str] = []
+        worker.activity.connect(said.append)
+        with (
+            mock.patch.object(fetch_worker, "fetch_package_data", lambda name, min_age_days, http: {}),
+            mock.patch.object(fetch_worker, "resolve_updates", lambda current, data: _UPDATES),
+        ):
+            worker.run()
+        self.assertEqual(said, ["Checking react…", "Checking @scope/pkg…"])  # nothing for the cached one
+
+
 class TestMessages(unittest.TestCase):
     def test_wait_message(self) -> None:
         self.assertEqual(wait_message(9.2, 429), "The npm registry asked to slow down (HTTP 429) — retrying in 10 s…")
@@ -138,6 +152,30 @@ class TestStoppedRunStatus(unittest.TestCase):
         project._on_fetch_stopped(reason)
         project._on_fetch_finished()
         self.assertEqual(project.statusMessage, f"Stopped after 1 of 2 packages: {reason}")
+
+
+class TestActivityLine(unittest.TestCase):
+    def test_a_back_off_shows_until_the_check_moves_on(self) -> None:
+        project = ProjectController(AppSettings(), _Cache())
+        project._deps = [_dep("a"), _dep("b")]
+        project._on_fetch_activity("Checking a…")
+        self.assertEqual((project.fetchActivity, project.fetchWaiting), ("Checking a…", False))
+
+        wait = wait_message(10, 429)
+        project._on_fetch_notice(wait)
+        self.assertEqual((project.fetchActivity, project.fetchWaiting), (wait, True))
+        self.assertEqual(project.statusMessage, wait)
+
+        project._on_progress(1, 2)  # the retry went through
+        self.assertEqual((project.fetchActivity, project.fetchWaiting), ("Checking a…", False))
+        self.assertEqual((project.fetchCompleted, project.fetchTotal), (1, 2))
+
+        project._on_fetch_notice(wait)
+        project._on_fetch_activity("Checking b…")  # the next request is under way
+        self.assertEqual((project.fetchActivity, project.fetchWaiting), ("Checking b…", False))
+
+        project._on_fetch_finished()
+        self.assertEqual((project.fetchActivity, project.fetchWaiting), ("", False))
 
 
 if __name__ == "__main__":

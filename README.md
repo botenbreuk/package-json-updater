@@ -80,9 +80,13 @@ badge to change it. Per-folder pins and the global default are managed under
 
 Version checks only talk to the npm registry, `registry.npmjs.org`: one
 request per package for its metadata, and none for results still in the cache.
+While a check runs, the line above the progress bar names the package being
+looked up, next to a count of how many are done.
+
 Requests reuse one connection, name the app in their User-Agent, and start at
 least 0.2 s apart. When the registry answers 429 Too Many Requests (or 503),
-the app waits as long as it asks and tries again. If it keeps refusing, the
+the app waits as long as it asks and tries again; meanwhile the progress bar
+turns amber and says when it will retry. If it keeps refusing, the
 check stops: cached results are still shown, the remaining rows say they
 weren't checked, and the status bar says when to try again.
 

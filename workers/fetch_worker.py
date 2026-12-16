@@ -16,6 +16,12 @@ waits out short 429 / 503 back-offs (``notice`` says so meanwhile).  When
 the registry keeps refusing, the worker sends no more requests: cached
 results are still served, every other package gets a "Not checked" error,
 and ``stopped`` carries the reason.
+
+Activity
+--------
+Before each live lookup, ``activity`` says which package is being checked,
+so the UI can show more than a bare progress bar.  Cached results are
+instant and emit no activity.
 """
 
 from __future__ import annotations
@@ -41,6 +47,9 @@ class FetchWorker(QObject):
         Emitted after each package (success, cache hit, or error).
     error(name, message)
         Emitted when a fetch fails, or is skipped after ``stopped``.
+    activity(message)
+        Emitted before a package is looked up on the registry, e.g.
+        "Checking react…".
     notice(message)
         Emitted while waiting out a back-off that the registry asked for.
     stopped(reason)
@@ -53,6 +62,7 @@ class FetchWorker(QObject):
     package_ready = pyqtSignal(object, dict)
     progress = pyqtSignal(int, int)
     error = pyqtSignal(str, str)
+    activity = pyqtSignal(str)
     notice = pyqtSignal(str)
     stopped = pyqtSignal(str)
     finished = pyqtSignal()
@@ -113,6 +123,7 @@ class FetchWorker(QObject):
 
     def _fetch(self, dep: DependencyInfo, http: HttpClient) -> None:
         """Fetch one package live and report the outcome; Cancelled propagates."""
+        self.activity.emit(f"Checking {dep.name}…")
         try:
             registry_data = fetch_package_data(dep.name, self._min_age_days, http)
             updates = resolve_updates(dep.current_version, registry_data)

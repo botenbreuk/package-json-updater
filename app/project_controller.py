@@ -37,6 +37,7 @@ class ProjectController(QObject):
     countChanged = pyqtSignal()
     selectionChanged = pyqtSignal()
     progressChanged = pyqtSignal()
+    activityChanged = pyqtSignal()
     longestVersionsChanged = pyqtSignal()
     infoMessage = pyqtSignal(str, str)  # title, body
     confirmUpdateAll = pyqtSignal(int, str, str)  # count, mode label, mode key
@@ -66,6 +67,8 @@ class ProjectController(QObject):
         self._is_fetching = False
         self._fetch_completed = 0
         self._fetch_total = 0
+        self._fetch_activity = ""  # what the running fetch is doing, shown above the progress bar
+        self._fetch_notice = ""  # the back-off it is waiting out, or ""
         self._stop_reason = ""  # why the last fetch stopped early (rate limited), or ""
         self._status = ""
         self._count_summary = ""
@@ -124,6 +127,24 @@ class ProjectController(QObject):
     @pyqtProperty(float, notify=progressChanged)
     def fetchProgress(self) -> float:
         return (self._fetch_completed / self._fetch_total) if self._fetch_total else 0.0
+
+    @pyqtProperty(int, notify=progressChanged)
+    def fetchCompleted(self) -> int:
+        return self._fetch_completed
+
+    @pyqtProperty(int, notify=progressChanged)
+    def fetchTotal(self) -> int:
+        return self._fetch_total
+
+    @pyqtProperty(str, notify=activityChanged)
+    def fetchActivity(self) -> str:
+        """What the running fetch is doing: the back-off it waits out, else the lookup it is at."""
+        return self._fetch_notice or self._fetch_activity
+
+    @pyqtProperty(bool, notify=activityChanged)
+    def fetchWaiting(self) -> bool:
+        """True while the fetch waits out a back-off that the npm registry asked for."""
+        return bool(self._fetch_notice)
 
     @pyqtProperty(str, notify=statusChanged)
     def statusMessage(self) -> str:
@@ -268,6 +289,7 @@ class ProjectController(QObject):
         self._fetch_total = len(self._deps)
         self._stop_reason = ""
         self.progressChanged.emit()
+        self._set_activity("Starting…")
         self._set_fetching(True)
         self._set_status(f"Fetching updates for {len(self._deps)} packages…")
 
@@ -289,7 +311,8 @@ class ProjectController(QObject):
         self._worker.package_ready.connect(self._on_package_ready)
         self._worker.progress.connect(self._on_progress)
         self._worker.error.connect(self._on_fetch_error)
-        self._worker.notice.connect(self._set_status)
+        self._worker.activity.connect(self._on_fetch_activity)
+        self._worker.notice.connect(self._on_fetch_notice)
         self._worker.stopped.connect(self._on_fetch_stopped)
         self._thread.start()
 
@@ -334,7 +357,16 @@ class ProjectController(QObject):
         self._fetch_completed = completed
         self._fetch_total = total
         self.progressChanged.emit()
+        self._set_activity(self._fetch_activity)  # a back-off it waited out is over
         self._set_status(f"Fetching updates… {completed}/{total} packages checked")
+
+    def _on_fetch_activity(self, message: str) -> None:
+        self._set_activity(message)
+
+    def _on_fetch_notice(self, message: str) -> None:
+        """A back-off the registry asked for: say so above the progress bar and in the status bar."""
+        self._set_activity(self._fetch_activity, notice=message)
+        self._set_status(message)
 
     def _on_fetch_error(self, name: str, message: str) -> None:
         for dep in self._deps:
@@ -348,6 +380,7 @@ class ProjectController(QObject):
 
     def _on_fetch_finished(self) -> None:
         self._set_fetching(False)
+        self._set_activity("")
         self._recompute_selection()
         self._recompute_counts()
 
@@ -600,6 +633,11 @@ class ProjectController(QObject):
         if self._status != message:
             self._status = message
             self.statusChanged.emit()
+
+    def _set_activity(self, activity: str, notice: str = "") -> None:
+        if (activity, notice) != (self._fetch_activity, self._fetch_notice):
+            self._fetch_activity, self._fetch_notice = activity, notice
+            self.activityChanged.emit()
 
     def _recompute_counts(self) -> None:
         total = len(self._deps)

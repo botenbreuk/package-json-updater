@@ -44,22 +44,63 @@ ColumnLayout {
 
         Item { Layout.fillWidth: true }
 
-        ProgressBar {
-            id: progress
+        // While a check runs: what it is doing and how far it got, above the bar.
+        // A fixed preferred width, so the names passing by don't resize it.
+        ColumnLayout {
             visible: Project.isFetching
-            Layout.preferredWidth: 180
-            Layout.preferredHeight: 6
-            from: 0
-            to: 1
-            value: Project.fetchProgress
+            Layout.fillWidth: true
+            Layout.preferredWidth: 380
+            Layout.maximumWidth: 380
+            Layout.minimumWidth: 140
+            spacing: 6
 
-            background: Rectangle { radius: 3; color: Theme.surfaceMuted }
-            contentItem: Item {
-                Rectangle {
-                    width: progress.visualPosition * parent.width
-                    height: parent.height
-                    radius: 3
-                    color: Theme.accent
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Text {
+                    id: activityText
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: Project.fetchActivity
+                    font.pixelSize: 13
+                    color: Project.fetchWaiting ? Theme.warn : Theme.textMuted
+                    // A back-off message ends in when it retries: keep that end in view.
+                    elide: Project.fetchWaiting ? Text.ElideMiddle : Text.ElideRight
+
+                    HoverHandler { id: activityHover }
+                    AppToolTip {
+                        visible: activityHover.hovered && activityText.truncated
+                        delay: 400
+                        text: activityText.text
+                    }
+                }
+
+                Text {
+                    text: qsTr("%1 / %2").arg(Project.fetchCompleted).arg(Project.fetchTotal)
+                    font.pixelSize: 13
+                    font.bold: true
+                    font.features: ({ "tnum": 1 })  // tabular digits: the width doesn't jump as they change
+                    color: Theme.textBody
+                }
+            }
+
+            ProgressBar {
+                id: progress
+                Layout.fillWidth: true
+                Layout.preferredHeight: 6
+                from: 0
+                to: 1
+                value: Project.fetchProgress
+
+                background: Rectangle { radius: 3; color: Theme.surfaceMuted }
+                contentItem: Item {
+                    Rectangle {
+                        width: progress.visualPosition * parent.width
+                        height: parent.height
+                        radius: 3
+                        color: Project.fetchWaiting ? Theme.warn : Theme.accent
+                    }
                 }
             }
         }
