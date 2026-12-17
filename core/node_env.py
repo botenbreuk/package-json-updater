@@ -37,7 +37,8 @@ def _nvm_bin_dirs() -> list[str]:
         if not os.path.isfile(path):
             return None
         try:
-            value = open(path).read().strip()
+            with open(path) as fh:
+                value = fh.read().strip()
         except OSError:
             return None
         if not value:

@@ -251,6 +251,7 @@ package-json-updater/
 │   ├── test_fetch_restart.py              # restart or close mid-check
 │   ├── test_settings_package_manager.py   # settings persistence
 │   ├── test_exec_wiring.py                # install/version wiring
+│   ├── test_node_env.py                   # nvm aliases → node on PATH
 │   ├── test_pm_controller.py              # picker + overrides
 │   └── test_app_controller_pm.py          # settings-panel API
 └── release/
