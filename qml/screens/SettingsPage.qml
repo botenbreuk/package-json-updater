@@ -375,6 +375,10 @@ Item {
             ScrollView {
                 contentWidth: availableWidth
                 ScrollBar.vertical: ThinScrollBar {}
+                // Coming into view (this tab, or Settings reopened on it) asks
+                // GitHub for the newest release. App asks once a session, and
+                // again only after a check that failed.
+                onVisibleChanged: if (visible) App.checkForAppUpdate()
                 ColumnLayout {
                     width: parent.width
                     Item { Layout.preferredHeight: 28 }
@@ -382,6 +386,33 @@ Item {
                     Rectangle { Layout.fillWidth: true; Layout.leftMargin: 32; Layout.rightMargin: 32; implicitHeight: 1; color: Theme.border }
                     Text { text: qsTr("Package.json Updater"); color: Theme.textBody; font.pixelSize: 16; font.bold: true; Layout.leftMargin: 32 }
                     Text { text: qsTr("Version %1").arg(App.appVersion); color: Theme.textMuted; font.pixelSize: 14; Layout.leftMargin: 32 }
+                    RowLayout {
+                        id: updateRow
+                        readonly property bool available: App.updateState === "available"
+                        Layout.leftMargin: 32; Layout.rightMargin: 32; Layout.topMargin: 8
+                        spacing: 12
+                        Text {
+                            text: {
+                                switch (App.updateState) {
+                                case "checking":  return qsTr("Checking for updates…")
+                                case "current":   return qsTr("✓ Up to date")
+                                case "available": return qsTr("Version %1 is available").arg(App.latestVersion)
+                                case "failed":    return qsTr("Couldn't check for updates")
+                                default:          return ""
+                                }
+                            }
+                            visible: text !== ""
+                            color: App.updateState === "current" ? Theme.success
+                                 : updateRow.available ? Theme.accent : Theme.textMuted
+                            font.pixelSize: 14
+                            font.bold: updateRow.available
+                        }
+                        // Always a way to the releases: the newer one's page, or the newest release.
+                        LinkButton {
+                            text: updateRow.available ? qsTr("Download ↗") : qsTr("Releases on GitHub ↗")
+                            linkUrl: updateRow.available ? App.latestReleaseUrl : App.releasesUrl
+                        }
+                    }
                     Item { Layout.fillHeight: true; Layout.preferredHeight: 28 }
                 }
             }

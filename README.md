@@ -27,6 +27,7 @@ A desktop app for keeping your JavaScript dependencies up to date. It works with
 - **Git integration** — current branch shown in the filter bar; a pull button appears when the working copy is behind the remote
 - **Recent files** — start screen remembers the last opened projects with last-checked timestamps; scrollable when the list grows long
 - **Light & dark theme** — toggle in the toolbar, persisted between sessions
+- **Update check** — Settings → About says when a newer release is out on GitHub and links to its downloads
 
 ---
 
@@ -51,7 +52,7 @@ Open **⚙ Settings** in the toolbar to configure:
 | **Version Cache**       | Cache TTL (default: 24 h; 0 = always fetch live) and _Clear Cache Now_              |
 | **Display**             | Merge Patch and Minor columns into one                                              |
 | **Package Managers**    | Default package manager, and per-folder overrides you can remove                    |
-| **About**               | App version                                                                         |
+| **About**               | App version, whether a newer release is out, and a link to the releases             |
 
 ---
 
@@ -89,6 +90,11 @@ the app waits as long as it asks and tries again; meanwhile the progress bar
 turns amber and says when it will retry. If it keeps refusing, the
 check stops: cached results are still shown, the remaining rows say they
 weren't checked, and the status bar says when to try again.
+
+Settings → About also asks GitHub's API (`api.github.com`) for the app's
+newest release: once a session, when you first open it, and on a later visit
+only if that check failed. Without a token GitHub allows 60 requests an hour
+per IP address; if the check fails, the page still links to the releases.
 
 ---
 
@@ -233,6 +239,7 @@ package-json-updater/
 ├── core/
 │   ├── npm_registry.py         # npm registry API calls
 │   ├── http_client.py          # Paced HTTP session with 429 / Retry-After back-off
+│   ├── app_update.py           # Newest release on GitHub, for Settings → About
 │   ├── npm_cache.py            # Disk-backed registry result cache
 │   ├── node_env.py             # Resolves PATH for node + package managers
 │   ├── package_json.py         # Read / write package.json
@@ -247,6 +254,7 @@ package-json-updater/
 ├── tests/                      # unittest suite (pure logic + controllers)
 │   ├── test_package_manager.py            # detection + command builders
 │   ├── test_http_client.py                # request pacing + 429 back-off
+│   ├── test_app_update.py                 # update check: GitHub's answer, once a session
 │   ├── test_fetch_worker.py               # rate-limited fetch runs
 │   ├── test_fetch_restart.py              # restart or close mid-check
 │   ├── test_settings_package_manager.py   # settings persistence

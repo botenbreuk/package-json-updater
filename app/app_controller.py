@@ -1,10 +1,10 @@
 """
 Root controller exposed to QML as the ``App`` context property.
 
-Owns the persistent :class:`AppSettings`, the resolved light/dark theme, and
-the asynchronously-fetched ``node`` / ``npm`` version strings shown in the
-status bar.  Screen-specific logic lives in dedicated controllers added in
-later migration chunks.
+Owns the persistent :class:`AppSettings`, the resolved light/dark theme, the
+asynchronously-fetched ``node`` / ``npm`` version strings shown in the
+status bar, and the About page's check for a newer release.  Screen-specific
+logic lives in dedicated controllers added in later migration chunks.
 """
 
 from __future__ import annotations
@@ -12,7 +12,9 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import threading
 from _version import VERSION
+from core.app_update import RELEASES_URL, fetch_latest_release, is_newer
 from core.node_env import node_path_env
 from core.npm_cache import NpmCache
 from core.package_manager import DEFAULT_MANAGER, PackageManager
@@ -97,6 +99,44 @@ class _VersionFetcher(QObject):
         self.versions_ready.emit(self._manager.id, node_v, manager_v)
 
 
+class _UpdateCheck(QObject):
+    """
+    Asks GitHub for the newest release on a background thread; ``done``
+    brings the answer to the main thread.
+
+    A daemon thread rather than a QThread: the request can take longer than
+    its timeout (looking up the host name isn't covered by it), and a QThread
+    still running when the app quits takes the whole process down, where a
+    daemon thread is simply dropped.
+    """
+
+    done = pyqtSignal(str, str)  # (version, url) of the newest release; ("", "") when the check failed
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="update-check", daemon=True).start()
+
+    def close(self) -> None:
+        """Report nothing more: a check still running ends unheard."""
+        with self._lock:
+            self._closed = True
+
+    def _run(self) -> None:
+        release = fetch_latest_release()
+        # Under the lock, so that close() can't return while done is being emitted.
+        with self._lock:
+            if self._closed:
+                return
+            if release is None:
+                self.done.emit("", "")
+            else:
+                self.done.emit(release.version, release.url)
+
+
 class AppController(QObject):
     """Application-wide state and theme, bound to QML via the ``App`` property."""
 
@@ -107,6 +147,7 @@ class AppController(QObject):
     settingsChanged = pyqtSignal()
     cacheChanged = pyqtSignal()
     pmSettingsChanged = pyqtSignal()
+    updateCheckChanged = pyqtSignal()
     flash = pyqtSignal(str)
     reFetchRequested = pyqtSignal()
 
@@ -126,6 +167,12 @@ class AppController(QObject):
         self._active_manager = PackageManager.from_id(self._settings.default_package_manager) or DEFAULT_MANAGER
         self._ver_jobs: list[tuple[QThread, _VersionFetcher]] = []
         self._start_version_fetch(self._active_manager)
+
+        self._update_state = "idle"
+        self._latest_version = ""
+        self._latest_url = ""
+        self._update_check = _UpdateCheck(self)
+        self._update_check.done.connect(self._on_update_checked)
 
     # ── theme ──────────────────────────────────────────────────────────────────
 
@@ -350,11 +397,59 @@ class AppController(QObject):
             self._manager_version = mgr_v
         self.versionsChanged.emit()
 
+    # ── update check (Settings › About) ────────────────────────────────────────
+
+    @pyqtProperty(str, notify=updateCheckChanged)
+    def updateState(self) -> str:
+        """``idle`` (not asked yet), ``checking``, ``current``, ``available`` or ``failed``."""
+        return self._update_state
+
+    @pyqtProperty(str, notify=updateCheckChanged)
+    def latestVersion(self) -> str:
+        """The newest release's version once GitHub has said, else ""."""
+        return self._latest_version
+
+    @pyqtProperty(str, notify=updateCheckChanged)
+    def latestReleaseUrl(self) -> str:
+        return self._latest_url
+
+    @pyqtProperty(str, constant=True)
+    def releasesUrl(self) -> str:
+        """GitHub's page for the newest release; right without a check, too."""
+        return RELEASES_URL
+
+    @pyqtSlot()
+    def checkForAppUpdate(self) -> None:
+        """
+        Ask GitHub for the newest release, in the background.  The About page
+        calls this each time it comes into view, but GitHub is asked once a
+        session: after an answer later calls do nothing, after a failed check
+        (offline, rate limited) the next call tries again.
+        """
+        if self._update_state in ("checking", "current", "available"):
+            return
+        self._update_state = "checking"
+        self.updateCheckChanged.emit()
+        self._update_check.start()
+
+    @pyqtSlot(str, str)
+    def _on_update_checked(self, version: str, url: str) -> None:
+        if not version:
+            self._update_state = "failed"
+        elif is_newer(version, VERSION):
+            self._update_state = "available"
+        else:
+            self._update_state = "current"
+        self._latest_version = version
+        self._latest_url = url
+        self.updateCheckChanged.emit()
+
     # ── lifecycle ──────────────────────────────────────────────────────────────
 
     @pyqtSlot()
     def shutdown(self) -> None:
         """Stop background threads cleanly before the process exits."""
+        self._update_check.close()
         for thread, _fetcher in list(self._ver_jobs):
             try:
                 thread.quit()

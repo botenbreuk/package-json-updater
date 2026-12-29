@@ -38,6 +38,7 @@ a = Analysis(
         "core.semver_utils",
         "core.node_env",
         "core.git_info",
+        "core.app_update",
         "models",
         "models.dependency",
         "models.settings",
