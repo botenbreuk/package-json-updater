@@ -111,10 +111,13 @@ The app stores two files on disk. Both are created automatically on first run.
 
 ## Requirements
 
-- Python 3.11+
-- PyQt6 6.12.0 — the UI is built with **Qt Quick (QML)**; PyQt6 bundles the required Qt Quick / Controls modules
-- requests 2.34.2
-- packaging 26.3
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.14 (the exact version is in `.python-version`, which the release builds use too) and the packages below
+- PyQt6 — the UI is built with **Qt Quick (QML)**; PyQt6 bundles the required Qt Quick / Controls modules
+- requests
+- packaging
+
+`pyproject.toml` pins each of these to an exact version, and `uv.lock` pins the
+packages they depend on as well.
 
 At runtime, Node.js and whichever package manager your projects use must be
 installed and on your `PATH` (npm ships with Node; enable Yarn/pnpm with
@@ -127,16 +130,15 @@ Homebrew, Volta, nvm, fnm, asdf, `~/.bun/bin`, and the pnpm home directory.
 ## Installation
 
 ```bash
-# 1. Clone the repository
+# 1. Install uv (macOS: brew install uv; other systems:
+#    https://docs.astral.sh/uv/getting-started/installation/)
+
+# 2. Clone the repository
 git clone <repo-url>
 cd package-json-updater
 
-# 2. Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
+# 3. Install Python 3.14, the dependencies and the `app` command into .venv
+uv sync
 ```
 
 ---
@@ -144,24 +146,25 @@ pip install -r requirements.txt
 ## Running
 
 ```bash
-python main.py
+uv run app
 ```
+
+`app` is defined under `[project.scripts]` in `pyproject.toml` and runs `main()` in
+`main.py`, so `uv run python main.py` does the same. With the environment activated
+(`source .venv/bin/activate`, Windows: `.venv\Scripts\activate`), `app` alone works.
 
 ---
 
 ## Linting and formatting
 
 The code is checked and formatted with [Ruff](https://docs.astral.sh/ruff/); its settings are in
-`pyproject.toml`. Ruff is only needed for development, so it is pinned in `requirements-dev.txt`
-(which also installs `requirements.txt`) and stays out of the release build:
+`pyproject.toml`. Ruff is only needed for development, so it is in the `dev` dependency group,
+which `uv sync` installs and the release build leaves out:
 
 ```bash
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-
-ruff check .          # report problems
-ruff check . --fix    # fix what can be fixed automatically
-ruff format .         # format the code
+uv run ruff check .          # report problems
+uv run ruff check . --fix    # fix what can be fixed automatically
+uv run ruff format .         # format the code
 ```
 
 In VS Code, install the Ruff extension (`charliermarsh.ruff`) and select it as the Python formatter.
@@ -170,27 +173,42 @@ In VS Code, install the Ruff extension (`charliermarsh.ruff`) and select it as t
 
 ## Updating dependencies
 
-The dependencies are pinned to exact versions (`==`), the same in `requirements.txt`,
-`pyproject.toml` and the Requirements section above, so every install and release
-build uses the versions that were tested. Ruff, the development-only linter, is pinned
-in `requirements-dev.txt`. To move to newer versions:
+All versions are fixed. `pyproject.toml` pins each dependency to an exact version
+(`==`), and `uv.lock` pins every package, including the packages those depend on,
+with hashes. `uv sync`, the build scripts and the release workflow install exactly
+what `uv.lock` says, so every install and release build gets the tested versions,
+and nothing changes until you change it. To update:
 
 ```bash
 # 1. See which dependencies have a newer version
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-python -m pip list --outdated
+uv tree --outdated --all-groups --depth 1
 
-# 2. Change the pinned versions in requirements.txt, pyproject.toml and the
-#    Requirements section above (Ruff: requirements-dev.txt), then install them;
-#    this also upgrades the packages the dependencies themselves use
-python -m pip install --upgrade pip
-python -m pip install --upgrade --upgrade-strategy eager -r requirements-dev.txt
+# 2. Raise their versions (after ==) in pyproject.toml, then update uv.lock and install
+uv lock
+uv sync
 
 # 3. Run Ruff and the tests, then start the app and click through it (the tests don't cover the QML)
-ruff check . && ruff format --check .
-python -m unittest discover -s tests -t .
-python main.py
+uv run ruff check . && uv run ruff format --check .
+uv run python -m unittest discover -s tests -t .
+uv run app
+
+# 4. Commit pyproject.toml and uv.lock
 ```
+
+`uv lock` changes only the versions you raised, and any package that has to move
+with them. The packages that are not in `pyproject.toml`, such as certifi, urllib3
+and PyQt6-Qt6, stay where they are until you run `uv lock --upgrade`, which moves
+them all to the newest versions the pins allow (`uv lock --upgrade-package certifi`
+moves one); then continue with `uv sync` and step 3.
+
+For a newer Python, change `.python-version`: the release workflow reads the same
+file, so pick a version that
+[actions/python-versions](https://github.com/actions/python-versions/releases) has
+for Linux, macOS and Windows. `.github/workflows/release.yml` also pins uv itself
+(`version:` under `astral-sh/setup-uv`), the version of each action it uses and the
+runner images (`ubuntu-26.04`, `macos-26`, `windows-2025`); raise those by hand as
+well. GitHub retires runner images after a few years, and the workflow stops until
+you raise them.
 
 ---
 

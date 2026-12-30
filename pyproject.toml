@@ -1,5 +1,6 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+# uv builds the app with this to install the `app` command into .venv.
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +8,9 @@ name = "package-json-updater"
 version = "2.5.1.dev0"
 description = "Desktop application for managing npm package dependencies"
 requires-python = ">=3.11"
+# Exact versions; change them by hand (see Updating dependencies in the README).
+# uv.lock also pins the packages these depend on, so installs and release builds
+# always get the same versions.
 dependencies = [
     "PyQt6==6.12.0",
     "requests==2.34.2",
@@ -14,7 +18,24 @@ dependencies = [
 ]
 
 [project.scripts]
-package-json-updater = "main:main"
+# `uv run app` starts the app (see Running in the README).
+app = "main:main"
+
+[dependency-groups]
+# Linting and formatting; `uv sync` installs it, release builds leave it out.
+dev = ["ruff==0.17.6"]
+# The release build (release.yml, release/build.sh): `uv sync --group build`.
+build = [
+    "pyinstaller==6.22.3",
+    "pyinstaller-hooks-contrib==2026.11",
+]
+# Pillow for release/convert_icon.py, which the build scripts run when the icons
+# are missing.
+icons = ["pillow==13.0.0"]
+
+[tool.setuptools]
+# The modules next to the packages below; main.py holds main(), which `app` runs.
+py-modules = ["main", "_version"]
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -9,13 +9,16 @@ echo "Project root: $PROJECT_ROOT"
 
 echo ""
 echo "--- Installing build dependencies ---"
-pip install pyinstaller
+# The versions in uv.lock, plus PyInstaller from the build group; not the app
+# itself, which PyInstaller freezes from source. That takes the `app` command
+# out of .venv; the next `uv run app` puts it back.
+uv sync --project "$PROJECT_ROOT" --locked --group build --no-install-project
 
 if [ ! -f "$SCRIPT_DIR/icons/icon.icns" ]; then
     echo ""
     echo "--- Converting icons ---"
-    pip install Pillow cairosvg
-    python "$SCRIPT_DIR/convert_icon.py"
+    # In a throwaway environment that has only Pillow, at its version in uv.lock
+    uv run --project "$PROJECT_ROOT" --locked --isolated --only-group icons python "$SCRIPT_DIR/convert_icon.py"
 else
     echo ""
     echo "--- Icons already present, skipping conversion ---"
@@ -23,7 +26,7 @@ fi
 
 echo ""
 echo "--- Running PyInstaller ---"
-pyinstaller "$SCRIPT_DIR/package_json_updater.spec" \
+uv run --project "$PROJECT_ROOT" --no-sync pyinstaller "$SCRIPT_DIR/package_json_updater.spec" \
     --distpath "$PROJECT_ROOT/dist" \
     --workpath "$PROJECT_ROOT/build" \
     --noconfirm

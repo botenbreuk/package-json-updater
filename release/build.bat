@@ -9,15 +9,17 @@ echo Project root: %PROJECT_ROOT%
 
 echo.
 echo --- Installing build dependencies ---
-pip install pyinstaller
+rem The versions in uv.lock, plus PyInstaller from the build group; not the app
+rem itself, which PyInstaller freezes from source. That takes the `app` command
+rem out of .venv; the next `uv run app` puts it back.
+uv sync --project "%PROJECT_ROOT%" --locked --group build --no-install-project
 if errorlevel 1 goto :error
 
 if not exist "%SCRIPT_DIR%icons\icon.ico" (
     echo.
     echo --- Converting icons ---
-    pip install Pillow cairosvg
-    if errorlevel 1 goto :error
-    python "%SCRIPT_DIR%convert_icon.py"
+    rem In a throwaway environment that has only Pillow, at its version in uv.lock
+    uv run --project "%PROJECT_ROOT%" --locked --isolated --only-group icons python "%SCRIPT_DIR%convert_icon.py"
     if errorlevel 1 goto :error
 ) else (
     echo.
@@ -26,7 +28,7 @@ if not exist "%SCRIPT_DIR%icons\icon.ico" (
 
 echo.
 echo --- Running PyInstaller ---
-pyinstaller "%SCRIPT_DIR%package_json_updater.spec" ^
+uv run --project "%PROJECT_ROOT%" --no-sync pyinstaller "%SCRIPT_DIR%package_json_updater.spec" ^
     --distpath "%PROJECT_ROOT%\dist" ^
     --workpath "%PROJECT_ROOT%\build" ^
     --noconfirm

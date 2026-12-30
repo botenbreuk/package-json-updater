@@ -10,7 +10,7 @@ from pathlib import Path
 try:
     from PIL import Image
 except ImportError:
-    print("Missing dependency. Install with: pip install Pillow")
+    print("Missing dependency. Run with: uv run --isolated --only-group icons python release/convert_icon.py")
     sys.exit(1)
 
 PROJECT_ROOT = Path(__file__).parent.parent

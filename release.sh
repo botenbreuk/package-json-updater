@@ -31,6 +31,19 @@ if [[ -n "$(git diff --staged)" ]]; then
   exit 1
 fi
 
+# ── lockfile check ─────────────────────────────────────────────────────────────
+if ! command -v uv &>/dev/null; then
+  echo "ERROR: uv is not installed: https://docs.astral.sh/uv/getting-started/installation/"
+  exit 1
+fi
+
+# The release build installs exactly what uv.lock says, and refuses a lockfile
+# that doesn't match pyproject.toml.
+if ! uv lock --check --quiet --project "$SCRIPT_DIR"; then
+  echo "ERROR: uv.lock is out of date. Run uv lock and commit uv.lock before releasing."
+  exit 1
+fi
+
 # ── current version ────────────────────────────────────────────────────────────
 CURRENT_VERSION=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' "$SCRIPT_DIR/_version.py")
 echo "Current version: $CURRENT_VERSION"
@@ -61,11 +74,12 @@ _sed() {
 
 _sed "s/VERSION = \"[^\"]*\"/VERSION = \"$NEW_VERSION\"/" "$SCRIPT_DIR/_version.py"
 _sed "s/^version = \"[^\"]*\"/version = \"$NEW_VERSION\"/" "$SCRIPT_DIR/pyproject.toml"
+uv lock --quiet --project "$SCRIPT_DIR"  # uv.lock records the version too
 
-echo "✓  Updated _version.py and pyproject.toml"
+echo "✓  Updated _version.py, pyproject.toml and uv.lock"
 
 # ── commit and tag ─────────────────────────────────────────────────────────────
-git -C "$SCRIPT_DIR" add _version.py pyproject.toml
+git -C "$SCRIPT_DIR" add _version.py pyproject.toml uv.lock
 git -C "$SCRIPT_DIR" commit -m "Released: $NEW_VERSION"
 git -C "$SCRIPT_DIR" tag "v$NEW_VERSION"
 
@@ -80,8 +94,9 @@ DEV_VERSION=${DEV_VERSION:-$DEFAULT_DEV}
 
 _sed "s/VERSION = \"[^\"]*\"/VERSION = \"$DEV_VERSION\"/" "$SCRIPT_DIR/_version.py"
 _sed "s/^version = \"[^\"]*\"/version = \"$DEV_VERSION\"/" "$SCRIPT_DIR/pyproject.toml"
+uv lock --quiet --project "$SCRIPT_DIR"
 
-git -C "$SCRIPT_DIR" add _version.py pyproject.toml
+git -C "$SCRIPT_DIR" add _version.py pyproject.toml uv.lock
 git -C "$SCRIPT_DIR" commit -m "Changed to dev: $DEV_VERSION"
 
 echo "✓  Bumped to $DEV_VERSION"
