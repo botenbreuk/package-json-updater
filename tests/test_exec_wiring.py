@@ -93,12 +93,14 @@ class TestInstallInvocation(unittest.TestCase):
     def test_posix_uses_manager_binary_and_install(self) -> None:
         from app.install_controller import InstallController
 
-        for pm in PackageManager:
-            with self.subTest(manager=pm.id):
-                program, args = InstallController._invocation(pm, os.environ.get("PATH", ""))
-                self.assertEqual(args, ["install"])
-                # resolved to a full path or left as the bare binary name
-                self.assertTrue(program == pm.binary or os.path.basename(program) == pm.binary)
+        # The macOS / Linux command, also when the tests run on Windows (as in the release build).
+        with mock.patch("app.install_controller.sys.platform", "linux"):
+            for pm in PackageManager:
+                with self.subTest(manager=pm.id):
+                    program, args = InstallController._invocation(pm, os.environ.get("PATH", ""))
+                    self.assertEqual(args, ["install"])
+                    # resolved to a full path or left as the bare binary name
+                    self.assertTrue(program == pm.binary or os.path.basename(program) == pm.binary)
 
     def test_windows_wraps_in_cmd(self) -> None:
         from app.install_controller import InstallController

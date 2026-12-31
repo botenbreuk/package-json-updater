@@ -45,7 +45,8 @@ class TestNvmBinDirs(unittest.TestCase):
         bin_dir = self._install("v20.19.0")
         self._alias("default", "lts/iron")
         self._alias("lts/iron", "20.19.0")
-        self.assertEqual(node_env._nvm_bin_dirs(), [bin_dir])
+        # normpath: on Windows, expanduser("~/.nvm") keeps the "/" after the home directory.
+        self.assertEqual([os.path.normpath(d) for d in node_env._nvm_bin_dirs()], [bin_dir])
 
     def test_closes_the_alias_files_it_reads(self) -> None:
         self._install("v20.19.0")
