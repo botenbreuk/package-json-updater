@@ -190,7 +190,7 @@ wheels = [
 
 [[package]]
 name = "package-json-updater"
-version = "2.6.0"
+version = "2.6.1.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "packaging" },
